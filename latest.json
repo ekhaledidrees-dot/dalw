@@ -1,11 +1,11 @@
 {
- "version": "1.0.0",
- "notes": "أول إصدار لويندوز",
- "pub_date": "2026-12-29T14:00:00Z",
+ "version": "1.0.1",
+ "notes": "إصلاح صور فيسبوك وألبوماته، وانستقرام أسرع",
+ "pub_date": "2026-12-29T16:02:39Z",
  "platforms": {
   "windows-x86_64": {
-   "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRYW9MTHJ4QUl5L3JKenA2YzJNUlV2K3BLT1FhYjlOeHA1c1BGUE1yWGZZbE50Sk0zcnpuU0VMUTZLUjZCWEJQWUl2MjY0U2I1b0dRd21IWXo1SmVhZzhNVExuSXRpWWdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTUyODk3CWZpbGU6ZGFsdy1zZXR1cC0xLjAuMC5leGUKNjVydDhLZEd4aEhrQmluQVpxVEwvMHRyRGxjZlhQcnRQWHBXZDBKME15T1JEemVvNHJXdlBpUEpUY044Sk53cWtaWHFjby9GWHlTaVArMG1jMjNPRGc9PQo=",
-   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/windows/dalw-setup-1.0.0.exe"
+   "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRYW9MTHJ4QUl5L3NWb3Fpb3hvSzFJRDZ6ZCtKd3dzdHpQWWpqSXRkWXRWSk50a2EvWC84N1pQM2NUdllMZFc0SDNGTlNkMElQWlYzd2xQaTBjT05ac2tPUEZzSVVBbUFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTYwMDMzCWZpbGU6ZGFsdy1zZXR1cC0xLjAuMS5leGUKbjJhUnBVcGZGZW43L09nMWk0THlRazRtdlhXQnV2dGx0SVRZaDR0K3dpanA5d2dxazdpa09XVEthUnJhcGZMbGNLdktUcEdYckR6UjY3QUdCbFhUQUE9PQo=",
+   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/windows/dalw-setup-1.0.1.exe"
   }
  }
 }
