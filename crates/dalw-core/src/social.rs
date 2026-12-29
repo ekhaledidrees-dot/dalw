@@ -21,11 +21,17 @@ use crate::manager::{Core, sanitize_name};
 use crate::mega;
 
 const BROWSER: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
+/// Instagram's embed page gives its data to a plain visitor, and an empty app to a browser.
+const PLAIN: &str = "Mozilla/5.0";
 const HONEST: &str = concat!("Dalw/", env!("CARGO_PKG_VERSION"), " (+https://dalw.khaledidrees.com)");
 /// Posts read from an account at once.
 const ACCOUNT_POSTS: usize = 60;
 /// Instagram's posts have to be opened one by one.
 const INSTAGRAM_POSTS: usize = 24;
+/// The most read of a page while looking for its marker.
+const PAGE_MAX: usize = 16 << 20;
+/// Finding a Facebook post takes no longer than this: the link then takes its usual way.
+const FACEBOOK_WAIT: Duration = Duration::from_secs(75);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Media {
@@ -65,11 +71,12 @@ impl Kind {
         )
     }
 
-    /// Sites whose posts yt-dlp doesn't read without an account.
+    /// Posts read here before yt-dlp is asked: it doesn't read them without an account, or
+    /// (Facebook's photos) fails after a long wait.
     pub fn ours(&self) -> bool {
         matches!(
             self,
-            Kind::InstagramPost(_) | Kind::Thread | Kind::Spotlight | Kind::Pin
+            Kind::InstagramPost(_) | Kind::Thread | Kind::Spotlight | Kind::Pin | Kind::FacebookPhotos
         )
     }
 }
@@ -136,10 +143,12 @@ pub fn recognize(link: &str) -> Option<Kind> {
                 _ => None,
             }
         }
-        "facebook.com" => (path.contains(&"posts")
+        "facebook.com" => (["posts", "photos", "permalink"].iter().any(|p| path.contains(p))
             || ["permalink.php", "story.php", "photo", "photo.php"].contains(&first)
-            || path.starts_with(&["share", "p"])
-            || path.starts_with(&["media", "set"]))
+            // The app's share button gives share/p/… or share/… alone; v, r and g are videos and groups.
+            || first == "share" && path.len() >= 2 && !["v", "r", "g"].contains(&path[1])
+            || path.starts_with(&["media", "set"])
+            || link.contains("set=pcb."))
         .then_some(Kind::FacebookPhotos),
         "pin.it" => Some(Kind::Pin),
         h if h.contains("pinterest.") => {
@@ -262,6 +271,36 @@ pub fn instagram_post(html: &str, code: &str) -> Option<Post> {
     (!media.is_empty()).then(|| Post {
         url: format!("https://www.instagram.com/p/{code}/"),
         title: headline(text(&post["caption"]["text"]), &format!("instagram {code}")),
+        media,
+    })
+}
+
+/// The public embed page: the whole post inside a quoted JSON text. A post with a slide whose
+/// file isn't there is left to the post's own page, so nothing goes missing unnoticed.
+pub fn instagram_embed(html: &str, code: &str) -> Option<Post> {
+    let key = "\"contextJSON\":";
+    let quoted = &html[html.find(key)? + key.len()..];
+    let inner = serde_json::Deserializer::from_str(quoted).into_iter::<String>().next()?.ok()?;
+    let root: Value = serde_json::from_str(&inner).ok()?;
+    let post = root.get("gql_data").filter(|g| g.is_object()).unwrap_or(&root).get("shortcode_media")?;
+    let slides = items(&post["edge_sidecar_to_children"]["edges"]);
+    let nodes: Vec<&Value> = if slides.is_empty() { vec![post] } else { slides.iter().map(|e| &e["node"]).collect() };
+    let media = nodes
+        .into_iter()
+        .map(|n| {
+            let video = n["is_video"] == true;
+            let photo = text(&n["display_url"]);
+            Some(Media {
+                url: if video { text(&n["video_url"]) } else { photo }?.into(),
+                video,
+                preview: photo.map(String::from),
+            })
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let caption = items(&post["edge_media_to_caption"]["edges"]).first().and_then(|e| text(&e["node"]["text"]));
+    Some(Post {
+        url: format!("https://www.instagram.com/p/{code}/"),
+        title: headline(caption, &format!("instagram {code}")),
         media,
     })
 }
@@ -393,7 +432,115 @@ pub fn telegram(html: &str) -> (Vec<Post>, Option<u64>) {
 
 fn facebook_set_id(url: &str) -> Option<String> {
     let url = percent_encoding::percent_decode_str(url).decode_utf8_lossy();
-    regex!(r"(?:set=pcb\.|/posts/|story_fbid=|/permalink/)(\d+)").captures(&url).map(|c| c[1].to_string())
+    // The album first: a photo's link may name both.
+    [
+        regex!(r"set=pcb\.(\d+)"),
+        regex!(r"/posts/(\d+)"),
+        regex!(r"story_fbid=(\d+)"),
+        regex!(r"/permalink/(\d+)"),
+    ]
+    .iter()
+    .find_map(|r| r.captures(&url).map(|c| c[1].to_string()))
+}
+
+/// The number of the photo, when the link means one photo.
+fn facebook_photo_id(url: &str) -> Option<String> {
+    if let Some(c) = regex!(r"[?&]fbid=(\d+)").captures(url) {
+        return Some(c[1].to_string());
+    }
+    let u = url::Url::parse(url.trim()).ok()?;
+    let path: Vec<&str> = u.path_segments()?.collect();
+    path.contains(&"photos")
+        .then(|| path.iter().rfind(|s| s.len() > 5 && s.bytes().all(|b| b.is_ascii_digit())))?
+        .map(|s| s.to_string())
+}
+
+/// A name for a post without words, different for every post.
+fn facebook_name(url: &str) -> String {
+    let id = facebook_set_id(url).or_else(|| facebook_photo_id(url)).or_else(|| {
+        let long = regex!(r"pfbid\w+").find(url).map(|m| m.as_str());
+        let last = || url.split(['?', '#']).next()?.trim_end_matches('/').rsplit('/').next();
+        let id = long.or_else(last)?;
+        Some(id.chars().skip(id.chars().count().saturating_sub(12)).collect())
+    });
+    format!("facebook {}", id.unwrap_or_default())
+}
+
+/// A post as its own page shows it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FacebookPost {
+    pub title: String,
+    /// The attachments on the page.
+    pub media: Vec<Media>,
+    /// How many the album has (the page may show fewer).
+    pub total: u64,
+    /// The album's number.
+    pub set: Option<String>,
+    /// The only photo, when the page shows it in a smaller size.
+    pub photo: Option<String>,
+}
+
+/// The page carries other posts too: only the attachments of its own post are read.
+pub fn facebook_post(html: &str) -> Option<FacebookPost> {
+    let blocks = json_blocks(html, "\"node_v2\"");
+    let node = blocks.iter().flat_map(objects).find_map(|o| o.get("node_v2").filter(|n| n.is_object()))?;
+    let mut total = 0;
+    let mut shown: Vec<&Value> = Vec::new();
+    for a in items(&node["attachments"]) {
+        let holder = &a["styles"]["attachment"];
+        let album = &holder["all_subattachments"];
+        let nodes = items(&album["nodes"]);
+        if !nodes.is_empty() {
+            total += album["count"].as_u64().unwrap_or(0);
+        }
+        let before = shown.len();
+        shown.extend(nodes.iter().map(|n| &n["media"]).filter(|m| m.is_object()));
+        if shown.len() == before && holder["media"].is_object() {
+            shown.push(&holder["media"]);
+        }
+    }
+    let mut seen = HashSet::new();
+    let media: Vec<Media> = shown
+        .iter()
+        .filter_map(|m| {
+            let uri = |k: &str| text(&m[k]["uri"]);
+            let small = uri("image").or_else(|| uri("photo_image"));
+            let (url, video) = match m["__typename"].as_str()? {
+                "Video" => {
+                    let keys = ["browser_native_hd_url", "playable_url_quality_hd", "browser_native_sd_url", "playable_url"];
+                    let inside = objects(m);
+                    (inside.iter().find_map(|o| keys.iter().find_map(|k| text(&o[*k])))?, true)
+                }
+                "Photo" => (uri("viewer_image").or_else(|| uri("photo_image")).or(small)?, false),
+                _ => return None,
+            };
+            let preview = small.or((!video).then_some(url));
+            Some(Media { url: url.into(), video, preview: preview.map(String::from) })
+        })
+        .filter(|m| seen.insert(m.url.clone()))
+        .collect();
+    if media.is_empty() {
+        return None;
+    }
+    let words = objects(node).into_iter().find_map(|o| text(&o.get("message")?["text"]));
+    let photo = match shown[..] {
+        [m] if m["__typename"] == "Photo" && text(&m["viewer_image"]["uri"]).is_none() => text(&m["id"]).map(String::from),
+        _ => None,
+    };
+    Some(FacebookPost {
+        title: headline(words, ""),
+        media,
+        total,
+        set: regex!("\"mediaset_token\":\"pcb\\.(\\d+)").captures(html).map(|c| c[1].to_string()),
+        photo,
+    })
+}
+
+/// The post's own address, from its embed page.
+pub fn facebook_embed(html: &str) -> Option<String> {
+    regex!("https://www\\.facebook\\.com/([\\w.-]+)/posts/(pfbid\\w+|\\d+)[\"?&/]")
+        .captures(&html.replace("\\/", "/"))
+        .map(|c| format!("https://www.facebook.com/{}/posts/{}", &c[1], &c[2]))
 }
 
 /// An album's photos: their numbers and display-size addresses.
@@ -450,6 +597,65 @@ struct Page {
     html: String,
 }
 
+/// Collects a page until the end of the script block that holds `marker`.
+struct Head<'a> {
+    marker: &'a [u8],
+    data: Vec<u8>,
+    found: bool,
+    /// Everything before this was searched.
+    from: usize,
+}
+
+impl<'a> Head<'a> {
+    fn new(marker: &'a str) -> Self {
+        Head { marker: marker.as_bytes(), data: Vec::new(), found: false, from: 0 }
+    }
+
+    /// True when nothing more is needed.
+    fn push(&mut self, piece: &[u8]) -> bool {
+        const END: &[u8] = b"</script>";
+        self.data.extend_from_slice(piece);
+        loop {
+            let want = if self.found { END } else { self.marker };
+            match self.data[self.from..].windows(want.len()).position(|w| w == want) {
+                Some(i) if self.found => {
+                    self.data.truncate(self.from + i + END.len());
+                    return true;
+                }
+                Some(i) => {
+                    self.found = true;
+                    self.from += i + want.len();
+                }
+                None => {
+                    // The next piece may complete a word cut in two.
+                    self.from = self.from.max(self.data.len().saturating_sub(want.len() - 1));
+                    return self.data.len() >= PAGE_MAX;
+                }
+            }
+        }
+    }
+}
+
+/// `first`, and `second` beside it when `first` is late or gives nothing.
+async fn race<T>(first: impl Future<Output = Option<T>>, late: Duration, second: impl Future<Output = Option<T>>) -> Option<T> {
+    let (mut first, mut second) = (std::pin::pin!(first), std::pin::pin!(second));
+    match tokio::time::timeout(late, &mut first).await {
+        Ok(Some(t)) => return Some(t),
+        Ok(None) => return second.await,
+        Err(_) => {}
+    }
+    tokio::select! {
+        a = &mut first => match a {
+            Some(t) => Some(t),
+            None => second.await,
+        },
+        b = &mut second => match b {
+            Some(t) => Some(t),
+            None => first.await,
+        },
+    }
+}
+
 struct Reader<'a>(&'a Core);
 
 impl Reader<'_> {
@@ -466,18 +672,20 @@ impl Reader<'_> {
         Ok(b.build()?)
     }
 
-    async fn open(&self, url: &str, agent: &str) -> Result<Option<Page>> {
-        let r = self
-            .client(url, agent)?
-            .get(url)
-            .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
-            .header("Accept-Language", "en-US,en;q=0.9")
-            .header("Sec-Fetch-Mode", "navigate")
-            .header("Sec-Fetch-Dest", "document")
-            .header("Sec-Fetch-Site", "none")
-            .header("Sec-Fetch-User", "?1")
-            .send()
-            .await?;
+    /// With `until`, the page only as far as the script block that holds it: a Facebook page is
+    /// up to 11 MB, and its post is in the first half megabyte or so.
+    async fn open(&self, url: &str, agent: &str, until: Option<&str>) -> Result<Option<Page>> {
+        let mut ask = self.client(url, agent)?.get(url);
+        if agent != PLAIN {
+            ask = ask
+                .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                .header("Accept-Language", "en-US,en;q=0.9")
+                .header("Sec-Fetch-Mode", "navigate")
+                .header("Sec-Fetch-Dest", "document")
+                .header("Sec-Fetch-Site", "none")
+                .header("Sec-Fetch-User", "?1");
+        }
+        let mut r = ask.send().await?;
         if r.status() == 404 {
             bail!("gone");
         }
@@ -485,15 +693,32 @@ impl Reader<'_> {
         if !r.status().is_success() || at.contains("/login") {
             return Ok(None);
         }
-        Ok(Some(Page { url: at, html: r.text().await? }))
+        let html = match until {
+            None => r.text().await?,
+            Some(marker) => {
+                let mut head = Head::new(marker);
+                while let Some(piece) = r.chunk().await? {
+                    if head.push(&piece) {
+                        break;
+                    }
+                }
+                tracing::debug!("{url}: {} bytes read", head.data.len());
+                String::from_utf8_lossy(&head.data).into_owned()
+            }
+        };
+        Ok(Some(Page { url: at, html }))
     }
 
     async fn visit<T>(&self, url: &str, agent: &str, tries: u32, read: impl Fn(&Page) -> Option<T>) -> Option<T> {
+        self.visit_until(url, agent, tries, None, read).await
+    }
+
+    async fn visit_until<T>(&self, url: &str, agent: &str, tries: u32, until: Option<&str>, read: impl Fn(&Page) -> Option<T>) -> Option<T> {
         for n in 0..tries {
             if n > 0 {
                 tokio::time::sleep(Duration::from_millis(800)).await;
             }
-            match self.open(url, agent).await {
+            match self.open(url, agent, until).await {
                 Ok(Some(p)) => {
                     if let Some(t) = read(&p) {
                         return Some(t);
@@ -524,6 +749,13 @@ impl Reader<'_> {
     async fn instagram(&self, code: &str, tries: u32) -> Option<Post> {
         let url = format!("https://www.instagram.com/p/{code}/");
         self.visit(&url, BROWSER, tries, |p| instagram_post(&p.html, code)).await
+    }
+
+    /// The embed page first; the post's own page beside it when that is late or refused.
+    async fn instagram_raced(&self, code: &str) -> Option<Post> {
+        let url = format!("https://www.instagram.com/p/{code}/embed/captioned/");
+        let embed = self.visit(&url, PLAIN, 3, |p| instagram_embed(&p.html, code));
+        race(embed, Duration::from_secs(2), self.instagram(code, 5)).await
     }
 
     async fn instagram_account(&self, user: &str) -> Vec<Post> {
@@ -589,41 +821,93 @@ impl Reader<'_> {
         posts
     }
 
+    /// A public post's photos in their full size, mostly with one request. None when it can't be
+    /// read or is only a video: the link then takes its usual way.
     async fn facebook(&self, url: &str) -> Option<Post> {
-        let id = match facebook_set_id(url) {
-            Some(id) => id,
-            None => {
-                self.visit(url, BROWSER, 3, |p| {
-                    regex!(r"pcb\.(\d+)").captures(&p.html).map(|c| c[1].to_string())
-                })
-                .await?
-            }
+        let done = |title: String, media: Vec<Media>| {
+            let title = if title.is_empty() { facebook_name(url) } else { title };
+            Some(Post { url: url.into(), title, media })
         };
-        let set_url = format!("https://www.facebook.com/media/set/?set=pcb.{id}");
-        let set = self
-            .visit(&set_url, BROWSER, 4, |p| Some(facebook_set(&p.html)).filter(|s| !s.is_empty()))
-            .await?;
-        // A link to one photo: a set without it is not its album.
-        if let Some(c) = regex!(r"fbid=(\d+)").captures(url)
-            && !url.contains("set=pcb.")
-            && !set.iter().any(|(p, _)| *p == c[1])
+        // A photo of an album, or the album itself.
+        if url.contains("set=pcb.")
+            && let Some(id) = facebook_set_id(url)
+            && let Some(set) = self.facebook_album(&id).await
         {
+            return done(String::new(), set);
+        }
+        if let Some(id) = facebook_photo_id(url) {
+            let photo = self.facebook_full(&id, 4, FACEBOOK_WAIT).await?;
+            return done(String::new(), vec![Media { preview: Some(photo.clone()), url: photo, video: false }]);
+        }
+        let post = tokio::time::timeout(FACEBOOK_WAIT, async {
+            if let Some(p) = self.facebook_read(url).await {
+                return Some(p);
+            }
+            // Many links ask to sign in, but the public embed page tells the post's own address.
+            let real = self.facebook_address(url).await.filter(|r| r != url)?;
+            self.facebook_read(&real).await
+        })
+        .await
+        .ok()??;
+        if post.total > post.media.len() as u64
+            && let Some(id) = &post.set
+            && let Some(set) = self.facebook_album(id).await
+            && set.len() > post.media.len()
+        {
+            return done(post.title, set);
+        }
+        // The photo's page has it larger. When it is late, what we have is enough.
+        if let Some(id) = &post.photo
+            && let Some(full) = self.facebook_full(id, 2, Duration::from_secs(10)).await
+        {
+            let preview = post.media[0].preview.clone();
+            return done(post.title, vec![Media { url: full, video: false, preview }]);
+        }
+        if post.media.iter().all(|m| m.video) {
             return None;
         }
+        done(post.title, post.media)
+    }
+
+    async fn facebook_read(&self, url: &str) -> Option<FacebookPost> {
+        self.visit_until(url, BROWSER, 4, Some("\"node_v2\""), |p| facebook_post(&p.html)).await
+    }
+
+    async fn facebook_address(&self, url: &str) -> Option<String> {
+        let href = percent_encoding::utf8_percent_encode(url, percent_encoding::NON_ALPHANUMERIC);
+        let embed = format!("https://www.facebook.com/plugins/post.php?show_text=true&width=500&href={href}");
+        self.visit(&embed, BROWSER, 2, |p| facebook_embed(&p.html)).await
+    }
+
+    async fn facebook_full(&self, photo: &str, tries: u32, wait: Duration) -> Option<String> {
+        let page = format!("https://www.facebook.com/facebook/photos/{photo}");
+        let read = self.visit(&page, BROWSER, tries, |p| facebook_photo(&p.html, photo));
+        tokio::time::timeout(wait, read).await.ok()?
+    }
+
+    /// An album larger than the post's page shows: its list, then every photo from its page.
+    async fn facebook_album(&self, id: &str) -> Option<Vec<Media>> {
+        let url = format!("https://www.facebook.com/media/set/?set=pcb.{id}");
+        let read = self.visit(&url, BROWSER, 4, |p| Some(facebook_set(&p.html)).filter(|s| !s.is_empty()));
+        let set = tokio::time::timeout(FACEBOOK_WAIT, read).await.ok()??;
         let media = stream::iter(set)
             .map(|(photo, small)| async move {
-                let page = format!("https://www.facebook.com/facebook/photos/{photo}");
-                let full = self.visit(&page, BROWSER, 2, |p| facebook_photo(&p.html, &photo)).await;
+                // A photo whose full size doesn't come keeps its display size.
+                let full = self.facebook_full(&photo, 4, Duration::from_secs(20)).await;
                 Media { url: full.unwrap_or_else(|| small.clone()), video: false, preview: Some(small) }
             })
             .buffered(4)
             .collect()
             .await;
-        Some(Post { url: url.into(), title: format!("facebook {id}"), media })
+        Some(media)
     }
 }
 
 fn extension(m: &Media) -> &'static str {
+    // Facebook and Instagram send a JPEG for such an address, whatever its name says.
+    if !m.video && m.url.contains("stp=dst-jpg") {
+        return "jpg";
+    }
     let path = m.url.split(['?', '#']).next().unwrap_or("").to_ascii_lowercase();
     let known = ["jpg", "jpeg", "png", "webp", "gif", "heic", "mp4", "webm", "mov"];
     let found = known.iter().find(|e| path.ends_with(&format!(".{e}"))).copied();
@@ -680,7 +964,7 @@ impl Core {
                 });
                 return Ok(Some((title, list.collect())));
             }
-            Kind::InstagramPost(code) => r.instagram(code, 5).await.into_iter().collect(),
+            Kind::InstagramPost(code) => r.instagram_raced(code).await.into_iter().collect(),
             Kind::InstagramAccount(user) => r.instagram_account(user).await,
             Kind::Thread => r.visit(link, HONEST, 3, |p| thread(&p.html, &p.url)).await.into_iter().collect(),
             Kind::Spotlight => r.visit(link, HONEST, 2, |p| spotlight(&p.html, &p.url)).await.into_iter().collect(),
@@ -756,6 +1040,126 @@ mod tests {
         assert_eq!(e[2].file_name, "Hello - 01 (DAbcdefgh12).jpg");
     }
 
+    #[test]
+    fn facebook_links() {
+        let post = |u: &str| recognize(u) == Some(Kind::FacebookPhotos);
+        for u in [
+            "https://www.facebook.com/aljazeera/posts/1779813884183729",
+            "https://www.facebook.com/natgeo/photos/1770093737821382",
+            "https://m.facebook.com/permalink.php?story_fbid=1&id=2",
+            "https://www.facebook.com/groups/1/permalink/2/",
+            "https://www.facebook.com/share/p/abc/",
+            "https://www.facebook.com/share/1AbCdEf/",
+            "https://www.facebook.com/photo/?fbid=1&set=pcb.9",
+            "https://www.facebook.com/media/set/?set=pcb.9",
+        ] {
+            assert!(post(u), "{u}");
+        }
+        for u in [
+            "https://www.facebook.com/watch/?v=1",
+            "https://www.facebook.com/reel/1212947946147191",
+            "https://www.facebook.com/share/r/1AbCdEf/",
+            "https://www.facebook.com/share/v/1AbCdEf/",
+            "https://www.facebook.com/natgeo",
+        ] {
+            assert!(!post(u), "{u}");
+        }
+        assert!(Kind::FacebookPhotos.ours());
+        assert_eq!(facebook_set_id("https://www.facebook.com/a/posts/123?x=1").as_deref(), Some("123"));
+        assert_eq!(facebook_set_id("https://facebook.com/photo/?fbid=1&set=pcb.9").as_deref(), Some("9"));
+        assert_eq!(facebook_set_id("https://facebook.com/a/posts/5?set=pcb.9").as_deref(), Some("9"));
+        assert_eq!(
+            facebook_photo_id("https://www.facebook.com/natgeo/photos/a.1/1770093737821382/").as_deref(),
+            Some("1770093737821382")
+        );
+        assert_eq!(facebook_photo_id("https://facebook.com/photo/?fbid=17&set=a.9").as_deref(), Some("17"));
+        assert_eq!(facebook_photo_id("https://www.facebook.com/a/posts/1770093737821382"), None);
+        assert_eq!(facebook_name("https://www.facebook.com/share/p/abc/?x=1"), "facebook abc");
+    }
+
+    #[test]
+    fn a_facebook_page_gives_only_its_own_post() {
+        let page = r#"<script type="application/json">{"node_v2":{"attachments":[{"styles":{"attachment":{"all_subattachments":{"count":3,"nodes":[{"media":{"__typename":"Photo","id":"1","image":{"uri":"https://f/s.jpg"},"viewer_image":{"uri":"https://f/b.jpg"}}}]}}}}]},"mediaset_token":"pcb.77"}</script>
+            <script type="application/json">{"node_v2":{"attachments":[{"styles":{"attachment":{"media":{"__typename":"Photo","id":"9","photo_image":{"uri":"https://f/other.jpg"}}}}}]}}</script>"#;
+        let p = facebook_post(page).unwrap();
+        assert_eq!(p.media, vec![Media { url: "https://f/b.jpg".into(), video: false, preview: Some("https://f/s.jpg".into()) }]);
+        assert_eq!((p.total, p.set.as_deref(), p.photo), (3, Some("77"), None));
+
+        let block = |media: &str| {
+            format!(r#"<script type="application/json">{{"node_v2":{{"story":{{"message":{{"text":"Words\nmore"}}}},"attachments":[{{"styles":{{"attachment":{{"media":{media}}}}}}}]}}}}</script>"#)
+        };
+        let one = facebook_post(&block(r#"{"__typename":"Photo","id":"9","photo_image":{"uri":"https://f/p.jpg"}}"#)).unwrap();
+        assert_eq!((one.title.as_str(), one.photo.as_deref()), ("Words", Some("9")));
+        let video = facebook_post(&block(r#"{"__typename":"Video","id":"9","x":{"playable_url":"https://f/sd.mp4","browser_native_hd_url":"https://f/hd.mp4"}}"#)).unwrap();
+        assert_eq!((video.media[0].url.as_str(), video.media[0].video), ("https://f/hd.mp4", true));
+        assert!(facebook_post("<html></html>").is_none());
+
+        assert_eq!(
+            facebook_embed(r#"<a href="https:\/\/www.facebook.com\/aljazeera\/posts\/177?ref=embed">"#).as_deref(),
+            Some("https://www.facebook.com/aljazeera/posts/177")
+        );
+    }
+
+    #[test]
+    fn a_picture_is_named_as_what_it_is() {
+        let m = |url: &str, video| Media { url: url.into(), video, preview: None };
+        assert_eq!(extension(&m("https://f/1_n.png?stp=dst-jpg_tt6&x=1", false)), "jpg");
+        assert_eq!(extension(&m("https://f/1_n.png?x=1", false)), "png");
+        assert_eq!(extension(&m("https://f/v?x=1", true)), "mp4");
+    }
+
+    #[test]
+    fn facebook_albums_and_photos() {
+        let set = r#"<script type="application/json">{"x":{"album":{"media":{"edges":[{"node":{"id":"11","image":{"uri":"https://f/11.jpg"}}}]}}}}</script>"#;
+        assert_eq!(facebook_set(set), vec![("11".to_string(), "https://f/11.jpg".to_string())]);
+        let photo = r#"<script type="application/json">{"a":{"id":"11","image":{"uri":"https://f/small.jpg","width":100}},"b":{"id":"11","viewer_image":{"uri":"https://f/big.jpg","width":1080}}}</script>"#;
+        assert_eq!(facebook_photo(photo, "11").as_deref(), Some("https://f/big.jpg"));
+    }
+
+    #[test]
+    fn a_page_is_read_only_to_the_end_of_its_block() {
+        let page = b"<script>a</script><script>{\"node_v2\":1}</script><script>the rest</script>";
+        let want = b"<script>a</script><script>{\"node_v2\":1}</script>";
+        // Whatever the pieces are, also when a word is cut in two.
+        for size in 1..=page.len() {
+            let mut head = Head::new("\"node_v2\"");
+            assert!(page.chunks(size).any(|p| head.push(p)), "{size}");
+            assert_eq!(head.data, want, "{size}");
+        }
+        let mut head = Head::new("\"missing\"");
+        assert!(!page.chunks(7).any(|p| head.push(p)));
+        assert_eq!(head.data, page);
+    }
+
+    #[test]
+    fn an_instagram_embed_is_whole_or_nothing() {
+        let page = |slides: &str| {
+            let post = format!(r#"{{"gql_data":{{"shortcode_media":{{"edge_media_to_caption":{{"edges":[{{"node":{{"text":"first\nsecond"}}}}]}},"edge_sidecar_to_children":{{"edges":[{slides}]}}}}}}}}"#);
+            format!("<script>x({{\"contextJSON\":{}}})</script>", serde_json::to_string(&post).unwrap())
+        };
+        let two = r#"{"node":{"is_video":false,"display_url":"https://c/1.jpg"}},{"node":{"is_video":true,"display_url":"https://c/2.jpg","video_url":"https://c/2.mp4"}}"#;
+        let p = instagram_embed(&page(two), "Ab").unwrap();
+        assert_eq!(p.title, "first");
+        assert_eq!(p.media.iter().map(|m| m.url.as_str()).collect::<Vec<_>>(), ["https://c/1.jpg", "https://c/2.mp4"]);
+        let missing = format!(r#"{two},{{"node":{{"is_video":true,"display_url":"https://c/3.jpg"}}}}"#);
+        assert_eq!(instagram_embed(&page(&missing), "Ab"), None);
+        assert_eq!(instagram_embed("<html></html>", "Ab"), None);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_second_way_starts_when_the_first_is_late() {
+        let after = |s: u64, v: Option<u32>| async move {
+            tokio::time::sleep(Duration::from_secs(s)).await;
+            v
+        };
+        let late = Duration::from_secs(2);
+        assert_eq!(race(after(1, Some(1)), late, after(0, Some(2))).await, Some(1));
+        assert_eq!(race(after(1, None), late, after(9, Some(2))).await, Some(2));
+        assert_eq!(race(after(9, Some(1)), late, after(1, Some(2))).await, Some(2));
+        assert_eq!(race(after(5, Some(1)), late, after(1, None)).await, Some(1));
+        assert_eq!(race(after(5, None), late, after(1, None)).await, None);
+    }
+
     /// Live, against the real sites: `cargo test -p dalw-core live_ -- --ignored --nocapture`.
     #[tokio::test]
     #[ignore]
@@ -768,14 +1172,24 @@ mod tests {
         .await
         .unwrap();
         for l in std::env::var("LINKS").unwrap_or_default().split_whitespace() {
-            match core.social_entries(l).await {
+            let started = std::time::Instant::now();
+            let found = core.social_entries(l).await;
+            println!("   {:.1}s", started.elapsed().as_secs_f32());
+            match found {
                 Ok(Some((t, e))) => {
                     println!("OK {l}\n   {t} · {} files", e.len());
                     for x in e.iter().take(3) {
                         println!("   {} {}", x.file_name, x.url.chars().take(90).collect::<String>());
                     }
                 }
-                other => println!("-- {l}: {other:?}"),
+                Ok(None) => {
+                    let ctx = dalw_video::RequestContext::default();
+                    // Straight to yt-dlp: the window would also want Deno, which only YouTube needs.
+                    let probe = core.0.video.probe(l, &ctx).await.map_err(|e| e.to_string());
+                    let brief = probe.map(|p| serde_json::to_value(p).unwrap()).map(|p| format!("{} · {} choices", p["title"], items(&p["choices"]).len()));
+                    println!("-- {l}: the usual way: {brief:?} {:.1}s", started.elapsed().as_secs_f32());
+                }
+                Err(e) => println!("-- {l}: {e:#}"),
             }
         }
     }

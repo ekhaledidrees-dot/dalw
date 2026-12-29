@@ -14,7 +14,7 @@ members = [
 exclude = ["vendor/drag", "vendor/unrar", "vendor/unrar_sys"]
 
 [workspace.package]
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
 license = "MIT"
 authors = ["Dalw contributors"]

@@ -85,6 +85,31 @@ impl VideoError {
         })
     }
 
+    /// yt-dlp met a sign-in page or something it couldn't name. Not when the network, the
+    /// site's limits or the video itself (removed, protected, unsupported) are the reason:
+    /// asking again changes nothing there.
+    pub(crate) fn may_pass_next_time(&self) -> bool {
+        let VideoError::ToolFailed { tool: Tool::YtDlp, message, .. } = self else {
+            return false;
+        };
+        let m = message.to_ascii_lowercase();
+        let has = |words: &[&str]| words.iter().any(|w| m.contains(w));
+        if has(&[
+            "no space left", "drm protected", "drm-protected", "has drm",
+            "failed to resolve", "name resolution", "getaddrinfo", "network is unreachable", "connection refused",
+            "timed out", "timeout", "connection reset", "failed to connect", "remote end closed",
+            "too many requests", "http error 429", "rate-limit", "rate limit", "blocked", "http error 403",
+        ]) || self.is_cookie_read_failure()
+        {
+            return false;
+        }
+        has(&["log in", "login", "logged-in", "logged in", "private video", "error 401"])
+            || !has(&[
+                "unsupported url", "no suitable extractor", "no video formats", "no media",
+                "http error 404", "http error 410", "not found", "has been removed", "unavailable", "does not exist", "deleted", "not available",
+            ])
+    }
+
     /// This error came from the retry without browser cookies after `first` (a cookie read
     /// failure): keep both, so the message explains why the cookies were missing.
     pub fn after_cookie_read_failure(self, first: &VideoError) -> VideoError {
@@ -146,5 +171,29 @@ fn login_hint(message: &str) -> &'static str {
 Tip: sign in to the site in your browser, then choose that browser under Settings → Video & streams → Use cookies from browser."
     } else {
         ""
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_passing_refusal_is_asked_again() {
+        let e = |m: &str| VideoError::ToolFailed { tool: Tool::YtDlp, code: Some(1), message: m.into() };
+        assert!(e("ERROR: [facebook] 1: You need to log in to access this content").may_pass_next_time());
+        assert!(e("ERROR: [facebook] 14290404410: Cannot parse data").may_pass_next_time());
+        for m in [
+            "ERROR: Unable to download webpage: timed out",
+            "ERROR: HTTP Error 429: Too Many Requests",
+            "ERROR: HTTP Error 404: Not Found",
+            "ERROR: Unsupported URL: https://www.facebook.com/x",
+        ] {
+            assert!(!e(m).may_pass_next_time(), "{m}");
+        }
+        assert!(!VideoError::Cancelled.may_pass_next_time());
+        assert!(crate::probe::is_facebook("https://m.facebook.com/reel/1"));
+        assert!(crate::probe::is_facebook("https://fb.watch/x/"));
+        assert!(!crate::probe::is_facebook("https://notfacebook.com/reel/1"));
     }
 }

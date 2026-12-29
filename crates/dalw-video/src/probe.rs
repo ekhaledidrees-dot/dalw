@@ -120,6 +120,16 @@ pub fn extractor_url(url: &str) -> String {
     url.into()
 }
 
+pub(crate) fn is_facebook(url: &str) -> bool {
+    url::Url::parse(url).is_ok_and(|u| {
+        u.host_str().is_some_and(|h| {
+            ["facebook.com", "fb.watch", "fb.com"]
+                .iter()
+                .any(|s| h.strip_suffix(s).is_some_and(|r| r.is_empty() || r.ends_with('.')))
+        })
+    })
+}
+
 /// Probe-specific arguments (`-J`, flat playlists).
 pub fn probe_args(url: &str, ctx: &RequestContext) -> Vec<String> {
     vec![

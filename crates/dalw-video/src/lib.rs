@@ -375,6 +375,22 @@ impl VideoService {
     /// `ctx.want_playlist`) are listed flat.
     pub async fn probe(&self, url: &str, ctx: &RequestContext) -> Result<Probe> {
         let url = &probe::extractor_url(url);
+        // Facebook shows some visitors the sign-in page for a public video, and takes the next
+        // request.
+        let tries = if probe::is_facebook(url) { 3 } else { 1 };
+        for n in 1..tries {
+            match self.probe_page(url, ctx).await {
+                Err(e) if e.may_pass_next_time() => {
+                    tracing::info!("{url}: try {n} of {tries}: {e}");
+                    tokio::time::sleep(std::time::Duration::from_millis(700 * n)).await;
+                }
+                r => return r,
+            }
+        }
+        self.probe_page(url, ctx).await
+    }
+
+    async fn probe_page(&self, url: &str, ctx: &RequestContext) -> Result<Probe> {
         match self.probe_opts(url, ctx).await {
             Err(e) => match without_page_cookies(url, ctx, &e) {
                 Some(clean) => self.probe_opts(url, &clean).await,
