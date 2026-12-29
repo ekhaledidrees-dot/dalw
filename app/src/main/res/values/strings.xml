@@ -157,11 +157,11 @@
     <string name="trim">Trim a clip</string>
     <string name="cut">Cut</string>
     <string name="statuses">WhatsApp statuses</string>
-    <string name="status_pick_hint">Tap “Allow”, then “Use this folder”</string>
+    <string name="status_pick_hint">Tap “Allow”, then “Use this folder” at the bottom</string>
     <string name="status_pick">Allow</string>
     <string name="status_change">Change folder</string>
     <string name="status_allow_hint">Tap “Allow” to show statuses</string>
-    <string name="status_empty">View the status in WhatsApp, then come back here</string>
+    <string name="status_empty">No statuses yet.\nWatch one in WhatsApp, then come back here</string>
     <string name="status_wrong_folder">This is not the WhatsApp folder</string>
     <string name="address">Link or search words</string>
     <string name="no_results">No results</string>
@@ -282,4 +282,11 @@
     <string name="trimmed">%1$s - trimmed</string>
     <string name="language">Language · اللغة</string>
     <string name="language_phone">Phone language</string>
+    <string name="status_lost">The statuses folder isn’t there.\nPick the com.whatsapp folder</string>
+    <string name="status_saved">Saved to Downloads</string>
+    <string name="save_all">Save all</string>
+    <string name="open_whatsapp">Open WhatsApp</string>
+    <string name="open">Open</string>
+    <string name="status_saved_some">%1$d of %2$d saved</string>
+    <string name="storage_needed">Allow storage for Dalw in phone settings</string>
 </resources>

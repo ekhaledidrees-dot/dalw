@@ -157,11 +157,11 @@
     <string name="trim">قص مقطع</string>
     <string name="cut">قص</string>
     <string name="statuses">حالات واتساب</string>
-    <string name="status_pick_hint">اضغط «السماح»، ثم «استخدام هذا المجلد»</string>
+    <string name="status_pick_hint">اضغط «السماح»، ثم زر «استخدام هذا المجلد» أسفل الشاشة</string>
     <string name="status_pick">السماح</string>
     <string name="status_change">تغيير المجلد</string>
     <string name="status_allow_hint">اضغط «السماح» لعرض الحالات</string>
-    <string name="status_empty">شاهد الحالة في واتساب ثم ارجع إلى هنا</string>
+    <string name="status_empty">لا حالات بعد.\nشاهد الحالة في واتساب، ثم ارجع إلى هنا</string>
     <string name="status_wrong_folder">هذا ليس مجلد واتساب</string>
     <string name="address">رابط أو كلمات للبحث</string>
     <string name="no_results">لا نتائج</string>
@@ -282,4 +282,11 @@
     <string name="trimmed">%1$s - قص</string>
     <string name="language">اللغة · Language</string>
     <string name="language_phone">لغة الهاتف</string>
+    <string name="status_lost">لم نجد مجلد الحالات.\nاختر مجلد com.whatsapp</string>
+    <string name="status_saved">حُفظت في التنزيلات</string>
+    <string name="save_all">حفظ الكل</string>
+    <string name="open_whatsapp">فتح واتساب</string>
+    <string name="open">فتح</string>
+    <string name="status_saved_some">حُفظ %1$d من %2$d</string>
+    <string name="storage_needed">اسمح لدلو بالتخزين من إعدادات الهاتف</string>
 </resources>

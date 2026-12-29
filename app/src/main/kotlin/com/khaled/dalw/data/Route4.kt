@@ -15,7 +15,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** هل نلزم IPv4 على الشبكة الحالية؟ يُفحص مرة لكل شبكة. */
-class Route4 {
+class Route4(
+    /** نفق VPN بلا عنوان IPv6: الجواب معروف دون فحص، والفحص نفسه يستغرق ثواني على الأنفاق البطيئة. */
+    private val onlyFour: () -> Boolean = { false },
+) {
     private val gate = Mutex()
 
     @Volatile
@@ -30,7 +33,7 @@ class Route4 {
         forced = null
     }
 
-    suspend fun check(): Boolean = forced ?: gate.withLock {
+    suspend fun check(): Boolean = forced ?: if (onlyFour()) true.also { forced = it } else gate.withLock {
         forced ?: withContext(Dispatchers.IO) {
             val asked = network
             val answer = try {
@@ -46,7 +49,7 @@ class Route4 {
 
     /** مصافحة TLS لا اتصال TCP وحده: بعض الأنفاق تفتح الاتصال ثم تبتلع البيانات. */
     private fun reaches(address: InetAddress): Boolean = try {
-        val limit = if (address is Inet6Address) 4_000 else 8_000
+        val limit = if (address is Inet6Address) 2_500 else 8_000
         Socket().use { plain ->
             plain.connect(InetSocketAddress(address, 443), limit)
             plain.soTimeout = limit

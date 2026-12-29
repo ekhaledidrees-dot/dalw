@@ -218,6 +218,11 @@ class Runner(
         }
         show(Live(Phase.PROCESSING))
         val out = finish(plan, info, choice, parts, title, work, show)
+        // الأجزاء دُمجت، والنقل إلى التنزيلات قد يحتاج مكانها.
+        parts.filter { it != out }.forEach {
+            it.delete()
+            File(it.path + ".ok").delete()
+        }
         return Result(listOf(storage.publish(out, "${safeName(title)}.${out.extension}")), title, info.thumb)
     }
 

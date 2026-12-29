@@ -12,7 +12,6 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -39,26 +38,37 @@ class Output(val code: Int, val out: String, val err: String)
  * يشغّل المحركات المفتوحة المصدر داخل الهاتف: yt-dlp للفيديو، وgallery-dl للصور، وffmpeg للدمج والتحويل.
  * لكل تشغيل عملية مستقلة تُقتل عند الإلغاء، فلا يوقف عطلها التطبيق.
  */
-class Engine(private val context: Context, private val http: OkHttpClient, scope: CoroutineScope, private val route: Route4) {
+class Engine(private val context: Context, private val http: OkHttpClient, scope: CoroutineScope, private val route: Route4, private val tunnel: () -> Boolean = { false }) {
     private val bin = File(context.applicationInfo.nativeLibraryDir)
     private val root = File(context.noBackupFilesDir, "engine")
     private val python = File(root, "python")
     private val pointer = File(root, "current")
-    private val ready = CompletableDeferred<Unit>()
+    private val setup = Mutex()
+
+    @Volatile private var unpacked = false
     private val gate = Mutex()
 
     private val site get() = File(root, pointer.readText().trim())
 
     init {
-        scope.launch(Dispatchers.IO) {
-            runCatching { unpack() }.onSuccess { fresh ->
-                ready.complete(Unit)
-                if (fresh) warm(site)
-            }.onFailure { ready.completeExceptionally(IOException("engine: ${it.message}", it)) }
-        }
+        scope.launch(Dispatchers.IO) { if (runCatching { prepare() }.getOrDefault(false)) warm(site) }
     }
 
-    suspend fun awaitReady() = ready.await()
+    suspend fun awaitReady() {
+        if (!unpacked) prepare()
+    }
+
+    /** ما فشل لضيق المساحة يُعاد مع الرابط التالي، ولا يبقى معطلًا حتى إغلاق التطبيق. */
+    private suspend fun prepare(): Boolean = withContext(Dispatchers.IO) {
+        setup.withLock {
+            if (unpacked) return@withLock false
+            try {
+                unpack().also { unpacked = true }
+            } catch (e: IOException) {
+                throw IOException("engine: ${e.message}", e)
+            }
+        }
+    }
 
     /** يعيد true إن فُك شيء جديد. */
     private fun unpack(): Boolean {
@@ -188,7 +198,7 @@ class Engine(private val context: Context, private val http: OkHttpClient, scope
     suspend fun ytdlp(args: List<String>, onLine: ((String) -> Unit)? = null): Output {
         awaitReady()
         val base = listOf(
-            "-m", "yt_dlp", "--ignore-config", "--cache-dir", File(context.cacheDir, "yt-dlp").path, "--no-colors", "--no-update", "--socket-timeout", "20",
+            "-m", "yt_dlp", "--ignore-config", "--cache-dir", File(context.cacheDir, "yt-dlp").path, "--no-colors", "--no-update", "--socket-timeout", if (tunnel()) "12" else "20",
             "--js-runtimes", "quickjs:$bin/libqjs.so", "--ffmpeg-location", "$bin/libffmpeg.so",
             // ffmpeg المرفق بلا شبكة، فالتنزيل كله على yt-dlp.
             "--downloader", "m3u8:native",

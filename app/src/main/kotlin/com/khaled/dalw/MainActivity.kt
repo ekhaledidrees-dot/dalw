@@ -63,6 +63,7 @@ import com.khaled.dalw.ui.SuggestPrompt
 import com.khaled.dalw.ui.UpdatePrompt
 import com.khaled.dalw.data.scrub
 import com.khaled.dalw.ui.PrivacyScreen
+import com.khaled.dalw.ui.SwipeAway
 import com.khaled.dalw.ui.StatusScreen
 import com.khaled.dalw.ui.SupportPrompt
 import com.khaled.dalw.ui.SupportScreen
@@ -315,7 +316,7 @@ class MainActivity : ComponentActivity() {
                 notice = {
                     if (!genuine) NotOfficial()
                     if (!told) CountsNotice(onOk = ::tellDone, onUninstall = ::uninstall)
-                    else if (offer) GuideOffer(onStart = { guide(true) }, onLater = { guide(false) })
+                    else if (offer) SwipeAway(offer, { guide(false) }) { GuideOffer(onStart = { guide(true) }, onLater = { guide(false) }) }
                 },
                 on = HomeActions(
                     paste = {

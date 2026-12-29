@@ -27,6 +27,9 @@ data class Settings(
     val smallFiles: Boolean = true,
     val look: Look = Look.SYSTEM,
     val engineCheck: Long = 0,
+    /** طريقة يوتيوب التي نجحت آخر مرة، مع VPN ودونه. */
+    val likedVpn: String? = null,
+    val liked: String? = null,
 ) {
     fun openAt(now: LocalTime): Boolean {
         if (!hours || fromHour == toHour) return true

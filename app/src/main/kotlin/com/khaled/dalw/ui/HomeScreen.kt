@@ -34,6 +34,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -73,6 +74,7 @@ import com.khaled.dalw.core.Item
 import com.khaled.dalw.core.Kind
 import com.khaled.dalw.core.Live
 import com.khaled.dalw.core.Phase
+import com.khaled.dalw.core.Plan
 import com.khaled.dalw.core.Slot
 import com.khaled.dalw.core.State
 import com.khaled.dalw.core.Trouble
@@ -111,7 +113,7 @@ fun HomeScreen(items: List<Item>, live: Map<Long, Live>, hold: Hold, snack: Snac
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snack) },
+        snackbarHost = { SnackbarHost(snack) { SwipeAway(it, it::dismiss) { Snackbar(it) } } },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium) },
@@ -345,7 +347,8 @@ private fun ItemMenu(item: Item, on: HomeActions, onClose: () -> Unit) {
             } else {
                 if (item.state != State.RUNNING) MenuRow(R.drawable.ic_top, stringResource(R.string.start_now), onClick = act { on.first(item.id) })
             }
-            if (!item.local) {
+            // حالة واتساب محفوظة لا رابط لها.
+            if (!item.local && (item.plan as? Plan.Direct)?.urls?.isEmpty() != true) {
                 MenuRow(R.drawable.ic_copy, stringResource(R.string.copy_link), onClick = act { scope.launch { clipboard.setClipEntry(ClipData.newPlainText("", item.url).toClipEntry()) } })
             }
             if (item.state == State.FAILED && item.detail != null) {

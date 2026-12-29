@@ -102,6 +102,16 @@ class Downloads(
         return item.id
     }
 
+    /** ملف حُفظ من خارج الطابور (حالة واتساب): يظهر في القائمة جاهزًا. */
+    @Synchronized
+    fun keep(make: (Long) -> Item): Item {
+        lastId = maxOf(lastId + 1, System.currentTimeMillis())
+        val item = make(lastId).copy(state = State.DONE)
+        list.update { listOf(item) + it }
+        scope.launch(disk) { db.save(item) }
+        return item
+    }
+
     fun pause(id: Long) = stop(id) { it.copy(state = State.PAUSED) }
 
     @Synchronized

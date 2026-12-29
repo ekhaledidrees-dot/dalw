@@ -3,6 +3,7 @@ package com.khaled.dalw
 
 import com.khaled.dalw.data.statusFolderAllowed
 import com.khaled.dalw.data.statusFresh
+import com.khaled.dalw.data.statusGuesses
 import com.khaled.dalw.data.statusWalk
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,6 +24,18 @@ class StatusFolderTest {
     fun walksOnlyTowardsStatuses() {
         listOf("WhatsApp", "Media", ".Statuses", "accounts", "1001").forEach { assertTrue(it, statusWalk(it)) }
         listOf("Databases", "WhatsApp Images", "Backups", "").forEach { assertFalse(it, statusWalk(it)) }
+    }
+
+    @Test
+    fun guessesHiddenFolderFromAnyLevel() {
+        val base = "primary:Android/media/com.whatsapp"
+        val main = "$base/WhatsApp/Media/.Statuses"
+        assertTrue(main in statusGuesses(base))
+        assertTrue("$base/WhatsApp/accounts/1001/Media/.Statuses" in statusGuesses("$base/"))
+        assertTrue(main in statusGuesses("$base/WhatsApp"))
+        assertTrue(statusGuesses("$base/WhatsApp/Media") == listOf(main))
+        assertTrue(statusGuesses(main) == listOf(main))
+        assertTrue("primary:WhatsApp/Media/.Statuses" in statusGuesses("primary:WhatsApp"))
     }
 
     @Test

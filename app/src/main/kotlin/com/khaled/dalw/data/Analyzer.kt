@@ -102,6 +102,7 @@ class Analyzer(
     private val vpn: () -> Boolean = { false },
     /** أين تُحفظ ملفات التورنت ليكمل التنزيل بعد إغلاق التطبيق. */
     private val torrents: File = File("torrents"),
+    private val prefs: Prefs? = null,
 ) {
     val mega = Mega(http)
     private class Fresh(val info: MediaInfo, val at: Long)
@@ -111,7 +112,17 @@ class Analyzer(
     private val flights = Shared<Extracted>(CoroutineScope(SupervisorJob() + Dispatchers.Default), 5_000)
 
     /** العميل الذي نجح آخر مرة (مع VPN ودونه)، ومن أعطى لكل رابط، ومن رُفضت روابطه. */
-    private val liked = ConcurrentHashMap<Boolean, String>()
+    private val liked = ConcurrentHashMap<Boolean, String>().apply {
+        prefs?.now?.let { p ->
+            p.likedVpn?.takeIf { it in YOUTUBE_CLIENTS }?.let { put(true, it) }
+            p.liked?.takeIf { it in YOUTUBE_CLIENTS }?.let { put(false, it) }
+        }
+    }
+
+    /** تبقى بعد إغلاق التطبيق، فلا يعيد أول رابط التجربة من الصفر. */
+    private fun like(tunnel: Boolean, client: String) {
+        if (liked.put(tunnel, client) != client) prefs?.update { if (tunnel) it.copy(likedVpn = client) else it.copy(liked = client) }
+    }
     private val winners = ConcurrentHashMap<String, String>()
     private val refused = ConcurrentHashMap<String, Set<String>>()
 
@@ -309,23 +320,26 @@ class Analyzer(
         val tunnel = vpn()
         val out = refused[url].orEmpty()
         val order = clientOrder(tunnel, liked[tunnel]).filter { it !in out }
+        // مع VPN الرفض كثير، فتبدأ التالية سريعًا. ومن نعرف طريقته الناجحة نمهله، كي لا تزاحمه الأخريات على معالج الهاتف.
+        val stagger = if (!tunnel) 6_000L else if (liked[true] == null) 1_500L else 4_000L
         val errors = Collections.synchronizedList(mutableListOf<Pair<String, String>>())
         fun troubles() = synchronized(errors) { errors.map { troubleOf(it.second) } }
         var clients = order
         repeat(2) { round ->
             val won = hedge<Extracted>(
-                clients.size, if (tunnel) 2_000 else 6_000, 6_000,
+                clients.size, stagger, if (tunnel) 3_500 else 6_000,
                 good = ::full,
                 rank = { (it as? Extracted.One)?.info?.formats?.maxOfOrNull { f -> f.res } ?: 0 },
                 // لا شبكة أو لا مساحة: غيره لن ينجح.
                 stop = { troubles().let { t -> t.count { it == Trouble.NETWORK } >= 2 || Trouble.DRM in t || Trouble.SPACE in t } },
+                parallel = if (tunnel) 3 else 2,
             ) { i ->
                 val output = engine.ytdlp(arguments(url, referer, pick, clients[i]))
                 parseExtract(output.out).also { if (it == null) errors += clients[i] to output.err }
             }
             if (won != null) {
                 // ردّ الجودة الواحدة المنخفضة لا يُجعل المفضّل.
-                if (full(won.second)) liked[tunnel] = clients[won.first]
+                if (full(won.second)) like(tunnel, clients[won.first])
                 winners[url] = clients[won.first]
                 return won.second
             }

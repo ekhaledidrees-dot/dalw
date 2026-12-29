@@ -75,7 +75,7 @@ class App : Application(), SingletonImageLoader.Factory {
     lateinit var tally: Tally private set
     lateinit var updates: Updates private set
     lateinit var feedback: Feedback private set
-    val route = Route4()
+    val route = Route4(::vpnWithoutIpv6)
 
     /** ملفات وصلت إلى الهاتف من خارج الطابور (حالات واتساب). */
     fun saved(paths: List<String>, bytes: Long, seconds: Int = 0) {
@@ -95,11 +95,16 @@ class App : Application(), SingletonImageLoader.Factory {
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(25, TimeUnit.SECONDS)
             .cookieJar(cookies.jar)
+            // اتصال متجمد داخل نفق VPN لا يعود: نقطعه مبكرًا ونكمل من الموضع نفسه باتصال جديد.
+            .addInterceptor { chain ->
+                if (!tunnel) chain.proceed(chain.request())
+                else chain.withConnectTimeout(8, TimeUnit.SECONDS).withReadTimeout(12, TimeUnit.SECONDS).proceed(chain.request())
+            }
             // روابط يوتيوب مربوطة بعنوان من طلبها، فالتنزيل يتبع ما اختاره المحرك.
             .dns { host -> Dns.SYSTEM.lookup(host).let { all -> if (route.forced == true) all.filterIsInstance<Inet4Address>().ifEmpty { all } else all } }
             .build()
-        engine = Engine(this, http, scope, route)
-        analyzer = Analyzer(engine, http, ::onVpn, java.io.File(filesDir, "torrents"))
+        engine = Engine(this, http, scope, route) { tunnel }
+        analyzer = Analyzer(engine, http, ::onVpn, java.io.File(filesDir, "torrents"), prefs)
         storage = Storage(this)
         val limit = SpeedLimit()
         val runner = { Runner(this, engine, analyzer, http, storage, prefs, limit) }
@@ -159,6 +164,16 @@ class App : Application(), SingletonImageLoader.Factory {
         return manager.getNetworkCapabilities(manager.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
     }
 
+    /** معظم خدمات VPN تمرّر IPv4 وحده. */
+    private fun vpnWithoutIpv6(): Boolean {
+        val manager = getSystemService<ConnectivityManager>() ?: return false
+        if (!onVpn()) return false
+        val links = manager.getLinkProperties(manager.activeNetwork)?.linkAddresses?.map { it.address } ?: return false
+        return links.any { it is Inet4Address } && links.none { it is java.net.Inet6Address && !it.isLinkLocalAddress }
+    }
+
+    @Volatile private var tunnel = false
+
     private fun watchNetwork() {
         val manager = getSystemService<ConnectivityManager>() ?: return downloads.network(Net.FREE)
         downloads.network(network())
@@ -170,7 +185,11 @@ class App : Application(), SingletonImageLoader.Factory {
                 scope.launch { route.check() }
             }
 
-            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = downloads.network(kind(caps))
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                tunnel = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                downloads.network(kind(caps))
+            }
+
             override fun onLost(network: Network) = downloads.network(Net.NONE)
         })
     }

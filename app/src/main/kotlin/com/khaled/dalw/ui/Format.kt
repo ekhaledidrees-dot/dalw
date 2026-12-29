@@ -102,13 +102,16 @@ private fun uriOf(c: Context, path: String): Uri? =
 
 private fun mimeOf(path: String) = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extOf(path)) ?: "application/octet-stream"
 
-fun openIntent(c: Context, item: Item): Intent? {
-    val path = item.files.firstOrNull() ?: return null
+fun openIntent(c: Context, item: Item): Intent? = item.files.firstOrNull()?.let { openIntent(c, it) }
+
+private fun openIntent(c: Context, path: String): Intent? {
     val uri = uriOf(c, path) ?: return null
     return Intent(Intent.ACTION_VIEW).setDataAndType(uri, mimeOf(path)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
 }
 
 fun open(c: Context, item: Item) = launch(c, openIntent(c, item))
+
+fun open(c: Context, path: String) = launch(c, openIntent(c, path))
 
 fun share(c: Context, item: Item) {
     val uris = ArrayList(item.files.mapNotNull { uriOf(c, it) })
