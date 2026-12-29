@@ -113,14 +113,14 @@ class Tally(context: Context, http: OkHttpClient) {
 
     fun neverAsk() = store.edit { putBoolean("never", true) }
 
-    /** يرسل الأعداد إن تغيّرت، مرة كل ست ساعات على الأكثر. الفشل صامت ويُعاد لاحقًا. */
+    /** يرسل الأعداد إن تغيّرت، مرة كل اثنتي عشرة ساعة على الأكثر. الفشل صامت ويُعاد لاحقًا. */
     suspend fun send() {
         // نسخة التجربة لا تلوّث الإحصاءات.
         if (BuildConfig.DEBUG || !told || !sending.compareAndSet(false, true)) return
         try {
             val now = System.currentTimeMillis()
             val body = pingBody(id(), BuildConfig.VERSION_NAME, counts())
-            if (body == store.getString("sent", null) || now - store.getLong("triedAt", 0) < 6 * 3600_000L) return
+            if (body == store.getString("sent", null) || now - store.getLong("triedAt", 0) < 12 * 3600_000L) return
             store.edit { putLong("triedAt", now) }
             withContext(Dispatchers.IO) {
                 val request = Request.Builder().url(URL).post(body.toRequestBody("application/json".toMediaType())).build()

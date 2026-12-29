@@ -168,12 +168,14 @@ class Analyzer(
         if (!known) {
             direct(url, referer)?.let { return@coroutineScope Found(url, file = it, referer = referer) }
         }
+        val album = isFacebookPost(url)
+        // محرك الفيديو يفشل على منشورات الصور بعد انتظار طويل، فنسأل صفحة المنشور أولًا.
+        if (album) facebook(url)?.let { return@coroutineScope Found(url, album = it) }
         val video = async { runCatchingIo { extract(url) } }
         val code = instagramCode(url)
-        val album = isFacebookPost(url)
         // موقع لا نعرفه: نسأل المحركين معًا بدل انتظار فشل الأول.
         val images = if (code == null && !album && route == Route.VIDEO && known) null else async {
-            runCatchingIo { code?.let { instagram(it) } ?: (if (album) facebook(url) else null) ?: gallery(url) }
+            runCatchingIo { code?.let { instagram(it) } ?: gallery(url) }
         }
         val v = video.await()
         var found = Found(url)
@@ -310,6 +312,15 @@ class Analyzer(
         // محرك المواقع لا يقرأ صفحات سناب الجديدة. إن لم نجد المقطع نتركه له.
         if (isSpotlight(url)) runCatchingIo { social.spotlight(url) }.getOrNull()?.let { return Extracted.One(it) }
         if (isThread(url)) runCatchingIo { social.thread(url) }.getOrNull()?.video?.let { return Extracted.One(it) }
+        // فيسبوك يعرض صفحة الدخول لبعض الزوار على فيديو عام، ويقبل الطلب الذي يليه.
+        val tries = if (Site.of(url) == Site.FACEBOOK) 3 else 1
+        repeat(tries - 1) { attempt ->
+            val out = engine.ytdlp(arguments(url, referer, pick, ""))
+            parseExtract(out.out)?.let { return it }
+            val error = failure(out.err)
+            if (error.trouble != Trouble.LOGIN && error.trouble != Trouble.UNKNOWN) throw error
+            delay(700L * (attempt + 1))
+        }
         val out = engine.ytdlp(arguments(url, referer, pick, ""))
         return parseExtract(out.out) ?: throw failure(out.err)
     }
@@ -421,24 +432,28 @@ class Analyzer(
     suspend fun instagramPost(code: String): Post? = social.instagramPost(code)
 
     private suspend fun facebook(url: String): Album? = try {
-        social.facebookPhotos(url)?.takeIf { it.size > 1 }?.let { photos ->
-            val name = "facebook_${facebookSetId(url) ?: photos.size}"
-            Post(url, "", null, photos).album(name)
-        }
+        // اسم مختلف لكل منشور، حتى لا تختلط الصور في المجلد.
+        social.facebookPost(url)?.let { it.album("facebook_${facebookSetId(url) ?: Integer.toHexString(url.substringBefore('?').hashCode())}") }
     } catch (_: IOException) {
         null
     }
 
-    /** صفحة التضمين العامة أولًا، وحين تُرفض فصفحة المنشور نفسها. */
+    /** صفحة التضمين العامة أولًا، وإن تأخرت أو رُفضت فصفحة المنشور نفسها معها. */
     private suspend fun instagram(code: String): Album? {
-        val embed = runCatchingIo { instagramEmbed(code) }
-        embed.getOrNull()?.let { return it }
-        val post = try {
-            social.instagramPost(code, 3)
-        } catch (_: IOException) {
-            null
-        }
-        return post?.album("instagram_$code") ?: embed.getOrThrow()
+        var refused: Failed? = null
+        hedge<Album>(2, 2_000, 1_000, good = { true }, rank = { 1 }, stop = { false }, parallel = 2) { i ->
+            if (i == 1) {
+                try {
+                    social.instagramPost(code)
+                } catch (_: IOException) {
+                    null
+                }?.album("instagram_$code")
+            } else {
+                runCatchingIo { instagramEmbed(code) }.onFailure { refused = it as? Failed }.getOrNull()
+            }
+        }?.let { return it.second }
+        refused?.let { throw it }
+        return null
     }
 
     /** إنستغرام يرفض محرك الصور بلا حساب، لكن صفحة التضمين العامة تحمل صور المنشور العام كلها. */

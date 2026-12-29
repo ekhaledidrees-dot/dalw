@@ -85,8 +85,8 @@ class Updates(private val context: Context, http: OkHttpClient) {
             }
         }
         val release = store.getString("latest", null)?.let { newerRelease(it, BuildConfig.VERSION_CODE, Build.SUPPORTED_ABIS.toList()) }
-        // «لاحقًا» تؤجل يومًا.
-        found.value = release?.takeIf { now - store.getLong("laterAt", 0) >= 24 * 3600_000L }
+        // «لاحقًا» تؤجل أسبوعًا.
+        found.value = release?.takeIf { now - store.getLong("laterAt", 0) >= WEEK }
         release
     }
 
@@ -130,9 +130,10 @@ class Updates(private val context: Context, http: OkHttpClient) {
         }
     }
 
-    /** إشعار واحد لكل إصدار. */
+    /** إشعار واحد لكل إصدار، ومرة في الأسبوع على الأكثر مهما كثرت الإصدارات. */
     fun announce(release: Release) {
         if (store.getInt("announced", 0) >= release.code) return
+        if (System.currentTimeMillis() - store.getLong("announcedAt", 0) < WEEK) return
         val manager = context.getSystemService<NotificationManager>() ?: return
         manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.channel_update), NotificationManager.IMPORTANCE_DEFAULT))
         if (!manager.areNotificationsEnabled()) return
@@ -144,7 +145,7 @@ class Updates(private val context: Context, http: OkHttpClient) {
                 .setContentText(context.getString(R.string.update_keep))
                 .setContentIntent(tap).setAutoCancel(true).build(),
         )
-        store.edit { putInt("announced", release.code) }
+        store.edit { putInt("announced", release.code).putLong("announcedAt", System.currentTimeMillis()) }
     }
 
     /** فحص يومي ولو لم يُفتح التطبيق. */
@@ -158,6 +159,7 @@ class Updates(private val context: Context, http: OkHttpClient) {
     }
 
     private companion object {
+        const val WEEK = 7 * 24 * 3600_000L
         const val CHANNEL = "updates"
         const val NOTICE = 71
         const val JOB = 7

@@ -34,7 +34,10 @@ import com.khaled.dalw.core.targetBitrate
 import com.khaled.dalw.core.Profile
 import com.khaled.dalw.core.profileOf
 import com.khaled.dalw.core.channelVideos
+import com.khaled.dalw.core.facebookPhotoId
 import com.khaled.dalw.core.facebookSetId
+import com.khaled.dalw.core.parseFacebookEmbed
+import com.khaled.dalw.core.parseFacebookPost
 import com.khaled.dalw.core.isFacebookPost
 import com.khaled.dalw.core.parseInstagramPost
 import com.khaled.dalw.core.parseTelegram
@@ -244,6 +247,16 @@ class CoreTest {
         assertEquals("9", facebookSetId("https://facebook.com/photo/?fbid=1&set=pcb.9"))
         assertTrue(isFacebookPost("https://www.facebook.com/share/p/abc/"))
         assertFalse(isFacebookPost("https://www.facebook.com/watch/?v=1"))
+        assertTrue(isFacebookPost("https://www.facebook.com/share/1AbCdEf/"))
+        assertFalse(isFacebookPost("https://www.facebook.com/share/r/1AbCdEf/"))
+        assertEquals("1770093737821382", facebookPhotoId("https://www.facebook.com/natgeo/photos/a.1/1770093737821382/"))
+        val page = """<script type="application/json">{"node_v2":{"attachments":[{"styles":{"attachment":{"all_subattachments":{"count":3,"nodes":[{"media":{"__typename":"Photo","id":"1","image":{"uri":"https://f/s.jpg"},"viewer_image":{"uri":"https://f/b.jpg"}}}]}}}}]},"mediaset_token":"pcb.77"}</script>
+            <script type="application/json">{"node_v2":{"attachments":[{"styles":{"attachment":{"media":{"__typename":"Photo","id":"9","photo_image":{"uri":"https://f/other.jpg"}}}}}]}}</script>"""
+        val post = parseFacebookPost(page)!!
+        assertEquals(listOf("https://f/b.jpg"), post.media.map { it.url })
+        assertEquals(3, post.total)
+        assertEquals("77", post.set)
+        assertEquals("https://www.facebook.com/aljazeera/posts/177", parseFacebookEmbed("""<a href="https://www.facebook.com/aljazeera/posts/177?ref=embed">"""))
     }
 
     @Test

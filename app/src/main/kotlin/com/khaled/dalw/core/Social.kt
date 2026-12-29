@@ -4,6 +4,7 @@ package com.khaled.dalw.core
 import java.io.IOException
 import java.net.URI
 import java.net.URLDecoder
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -13,6 +14,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -32,6 +34,7 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import okio.ByteString.Companion.encodeUtf8
 
 /*
  * حسابات وقنوات ومنشورات لا تعطيها المحركات بلا تسجيل دخول، فنقرأ صفحاتها العامة.
@@ -93,12 +96,21 @@ fun channelVideos(url: String): String {
     return if (bare) url.substringBefore('?').trimEnd('/') + "/videos" else url
 }
 
-/** منشور فيسبوك قد يحمل عدة صور. */
+/** منشور فيسبوك قد يحمل صورًا. روابط المقاطع الصريحة ليست منها. */
 fun isFacebookPost(url: String): Boolean {
     val (host, path) = parts(url) ?: return false
-    if (host != "facebook.com") return false
-    return "posts" in path || path.firstOrNull() in setOf("permalink.php", "story.php", "photo", "photo.php") ||
-        path.take(2) == listOf("share", "p") || path.take(2) == listOf("media", "set") || "set=pcb." in url
+    if (host != "facebook.com" || path.isEmpty()) return false
+    return "posts" in path || "photos" in path || "permalink" in path || path[0] in setOf("permalink.php", "story.php", "photo", "photo.php") ||
+        // زر المشاركة في تطبيق فيسبوك يعطي share/p أو share وحدها.
+        path[0] == "share" && path.size >= 2 && path[1] !in setOf("v", "r", "g") ||
+        path.take(2) == listOf("media", "set") || "set=pcb." in url
+}
+
+/** رقم الصورة في رابط يدل على صورة بعينها. */
+fun facebookPhotoId(url: String): String? {
+    val (_, path) = parts(url) ?: return null
+    Regex("[?&]fbid=(\\d+)").find(url)?.let { return it.groupValues[1] }
+    return if ("photos" in path) path.lastOrNull { it.length > 5 && it.all(Char::isDigit) } else null
 }
 
 // ---------- قراءة JSON داخل الصفحات ----------
@@ -263,6 +275,38 @@ fun parseFacebookPhoto(html: String, id: String): String? =
         .filter { it["id"].text == id }
         .mapNotNull { o -> listOf("image", "viewer_image", "photo_image").mapNotNull { k -> (o[k] as? JsonObject)?.takeIf { it["uri"].text != null } }.firstOrNull() }
         .maxByOrNull { (it["width"] as? JsonPrimitive)?.intOrNull ?: 0 }["uri"].text
+
+/** منشور كما في صفحته. [total] عدد مرفقاته، و[media] ما تعرضه الصفحة منها، و[photo] رقم صورة وحيدة تعرضها الصفحة مصغّرة. */
+class FacebookPost(val title: String, val media: List<Attachment>, val total: Int, val set: String?, val photo: String? = null)
+
+private val FACEBOOK_VIDEO = listOf("browser_native_hd_url", "playable_url_quality_hd", "browser_native_sd_url", "playable_url")
+
+/** صفحة المنشور تحمل معه منشورات غيره، فلا نقرأ إلا مرفقات صاحب الصفحة. */
+fun parseFacebookPost(html: String): FacebookPost? {
+    val node = jsonBlocks(html, "\"node_v2\"").flatMap { it.objects() }.firstNotNullOfOrNull { it["node_v2"] as? JsonObject } ?: return null
+    val holders = node["attachments"].items.mapNotNull { it["styles"]["attachment"] }
+    val albums = holders.mapNotNull { h -> h["all_subattachments"]?.takeIf { it["nodes"].items.isNotEmpty() } }
+    val media = holders.flatMap { h -> h["all_subattachments"]["nodes"].items.mapNotNull { it["media"] }.ifEmpty { listOfNotNull(h["media"]) } }
+    val found = media.mapNotNull { m ->
+        val small = m["image"]["uri"].text ?: m["photo_image"]["uri"].text
+        val video = if (m["__typename"].text == "Video") m.objects().firstNotNullOfOrNull { o -> FACEBOOK_VIDEO.firstNotNullOfOrNull { o[it].text } } else null
+        val photo = m["viewer_image"]["uri"].text ?: m["photo_image"]["uri"].text ?: small
+        when {
+            video != null -> Attachment(video, true, small)
+            m["__typename"].text == "Photo" && photo != null -> Attachment(photo, false, small ?: photo)
+            else -> null
+        }
+    }.distinctBy { it.url }
+    if (found.isEmpty()) return null
+    val words = node.objects().firstNotNullOfOrNull { (it["message"] as? JsonObject)?.get("text").text }
+    val total = albums.sumOf { (it["count"] as? JsonPrimitive)?.intOrNull ?: 0 }
+    return FacebookPost(headline(words, ""), found, total, Regex("\"mediaset_token\":\"pcb\\.(\\d+)").find(html)?.groupValues?.get(1),
+        media.singleOrNull()?.takeIf { it["__typename"].text == "Photo" && it["viewer_image"]["uri"].text == null }?.get("id").text)
+}
+
+/** رابط المنشور الأصلي من صفحة تضمينه. */
+fun parseFacebookEmbed(html: String): String? =
+    Regex("https://www\\.facebook\\.com/([\\w.-]+)/posts/(pfbid\\w+|\\d+)(?=[\"?&/])").find(html.replace("\\/", "/"))?.let { "https://www.facebook.com/${it.groupValues[1]}/posts/${it.groupValues[2]}" }
 
 // ---------- سناب شات ----------
 
@@ -430,13 +474,13 @@ class Social(private val http: OkHttpClient) {
         .build()
 
     /** المواقع تحوّل بعض الزوار إلى صفحة الدخول وتقبل غيرهم، فنعيد بزائر جديد. */
-    private suspend fun <T> visit(url: String, tries: Int, read: (html: String, OkHttpClient, Visitor) -> T?): T? {
+    private suspend fun <T> visit(url: String, tries: Int, until: String? = null, read: (html: String, OkHttpClient, Visitor) -> T?): T? {
         repeat(tries) { attempt ->
             if (attempt > 0) delay(800)
             val visitor = Visitor()
             // اتصال جديد لكل محاولة: الرفض يلازم الاتصال المفتوح.
             val client = http.newBuilder().cookieJar(CookieJar.NO_COOKIES).addNetworkInterceptor(visitor).apply { if (attempt > 0) connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS)) }.build()
-            val r = client.read(browse(url))
+            val r = if (until == null) client.read(browse(url)) else client.head(browse(url), until)
             if (r.code == 404) return null
             if (r.code == 200 && "/login" !in r.url && "/accounts/login" !in r.url) read(r.body, client, visitor)?.let { return it }
         }
@@ -563,24 +607,63 @@ class Social(private val http: OkHttpClient) {
         if (message > 0) all.filter { it.url.substringAfterLast('/') == "$message" } else all.take(limit)
     }
 
-    /** صور منشور متعدد الصور بدقتها الكاملة، أو null حين لا يكون ألبومًا. */
-    suspend fun facebookPhotos(url: String): List<Attachment>? = withContext(Dispatchers.IO) {
-        val id = facebookSetId(url)
-            ?: visit(url, 3) { html, _, _ -> (Regex("\"mediaset_token\":\"pcb\\.(\\d+)").find(html) ?: Regex("pcb\\.(\\d+)").find(html))?.groupValues?.get(1) }
+    /** أول الصفحة حتى نهاية الكتلة التي فيها [marker]. صفحة فيسبوك 11 ميغا، والمنشور كله في نصف الميغا الأول. */
+    private fun OkHttpClient.head(request: Request, marker: String): Reply = newCall(request).execute().use { r ->
+        val source = r.body.source()
+        val at = source.indexOf(marker.encodeUtf8())
+        val end = if (at < 0) -1 else source.indexOf("</script>".encodeUtf8(), at)
+        val text = if (end < 0) source.readUtf8() else source.readUtf8(end + 9)
+        Reply(r.code, r.request.url.toString(), text)
+    }
+
+    /**
+     * صور منشور عام بدقتها الكاملة، بطلب واحد في الغالب.
+     * null حين لا نستطيع قراءته أو حين يكون فيديو وحده، فيأخذ الرابط مساره المعتاد.
+     */
+    suspend fun facebookPost(url: String): Post? = withContext(Dispatchers.IO) {
+        // صورة من ألبوم، أو الألبوم نفسه.
+        if ("set=pcb." in url) facebookSet(facebookSetId(url)!!)?.let { return@withContext Post(url, "", it.first().preview, it) }
+        facebookPhotoId(url)?.let { id ->
+            val photo = visit("https://www.facebook.com/facebook/photos/$id", 4) { html, _, _ -> parseFacebookPhoto(html, id) } ?: return@withContext null
+            return@withContext Post(url, "", photo, listOf(Attachment(photo, false, photo)))
+        }
+        val post = readFacebook(url, 4)
+            // روابط كثيرة تطلب الدخول، لكن صفحة التضمين العامة تدلّ على رابط المنشور الأصلي.
+            ?: facebookAddress(url)?.takeIf { it != url }?.let { readFacebook(it, 4) }
             ?: return@withContext null
-        val set = visit("https://www.facebook.com/media/set/?set=pcb.$id", 4) { html, _, _ -> parseFacebookSet(html).ifEmpty { null } }
-            ?: return@withContext null
-        // رابط صورة بعينها: المجموعة التي لا تحويها ليست ألبومها.
-        val asked = Regex("fbid=(\\d+)").find(url)?.groupValues?.get(1)
-        if (asked != null && "set=pcb." !in url && set.none { it.first == asked }) return@withContext null
+        if (post.total > post.media.size && post.set != null) facebookSet(post.set)?.takeIf { it.size > post.media.size }?.let { return@withContext Post(url, post.title, it.first().preview, it) }
+        post.photo?.let { id ->
+            // صفحة الصورة تعطيها بدقة أعلى. إن تأخرت نكتفي بما عندنا.
+            val full = try {
+                withTimeoutOrNull(10_000) { visit("https://www.facebook.com/facebook/photos/$id", 2) { html, _, _ -> parseFacebookPhoto(html, id) } }
+            } catch (_: IOException) {
+                null
+            }
+            if (full != null) return@withContext Post(url, post.title, post.media[0].preview, listOf(Attachment(full, false, post.media[0].preview)))
+        }
+        if (post.media.all { it.video }) null else Post(url, post.title, post.media.first().preview, post.media)
+    }
+
+    private suspend fun readFacebook(url: String, tries: Int): FacebookPost? =
+        visit(url, tries, "\"node_v2\"") { html, _, _ -> parseFacebookPost(html) }
+
+    private suspend fun facebookAddress(url: String): String? = try {
+        visit("https://www.facebook.com/plugins/post.php?show_text=true&width=500&href=" + URLEncoder.encode(url, "UTF-8"), 2) { html, _, _ -> parseFacebookEmbed(html) }
+    } catch (_: IOException) {
+        null
+    }
+
+    /** ألبوم أكبر مما تعرضه صفحة المنشور: قائمته، ثم كل صورة من صفحتها. */
+    private suspend fun facebookSet(id: String): List<Attachment>? {
+        val set = visit("https://www.facebook.com/media/set/?set=pcb.$id", 4) { html, _, _ -> parseFacebookSet(html).ifEmpty { null } } ?: return null
         val gate = Semaphore(4)
-        coroutineScope {
+        return coroutineScope {
             set.map { (photo, small) ->
                 async {
                     gate.withPermit {
                         // تعذّر الحجم الكامل لصورة لا يسقطها: نأخذ حجم العرض.
                         val full = try {
-                            visit("https://www.facebook.com/facebook/photos/$photo", 2) { html, _, _ -> parseFacebookPhoto(html, photo) }
+                            withTimeoutOrNull(20_000) { visit("https://www.facebook.com/facebook/photos/$photo", 2) { html, _, _ -> parseFacebookPhoto(html, photo) } }
                         } catch (_: IOException) {
                             null
                         }
