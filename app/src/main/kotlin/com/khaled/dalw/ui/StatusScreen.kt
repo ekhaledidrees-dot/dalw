@@ -76,7 +76,7 @@ fun StatusScreen(onBack: () -> Unit) {
     var tree by remember { mutableStateOf<Uri?>(Statuses.granted(context)) }
     var round by remember { mutableStateOf(0) }
     // اسم الحالة الأصلي وملفها المحفوظ: يبقى بعد إغلاق الشاشة فلا تُحفظ مرتين.
-    var saved by remember { mutableStateOf(context.dalw.keptStatuses()) }
+    var saved by remember { mutableStateOf(context.keptStatuses()) }
     var saving by remember { mutableStateOf(emptySet<Uri>()) }
     // العودة من واتساب تعرض ما شوهد للتو.
     LifecycleResumeEffect(Unit) {

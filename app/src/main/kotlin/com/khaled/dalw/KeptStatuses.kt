@@ -10,10 +10,10 @@ import com.khaled.dalw.data.Status
 import com.khaled.dalw.data.Statuses
 import java.io.File
 
-private fun App.kept() = getSharedPreferences("statuses", Context.MODE_PRIVATE)
+private fun Context.kept() = getSharedPreferences("statuses", Context.MODE_PRIVATE)
 
 /** اسم الحالة عند واتساب وملفها عندنا. من حذف الملف يستطيع حفظها من جديد. */
-fun App.keptStatuses(): Map<String, String> = kept().all.mapNotNull { (name, path) -> (path as? String)?.takeIf { File(it).exists() }?.let { name to it } }.toMap()
+fun Context.keptStatuses(): Map<String, String> = kept().all.mapNotNull { (name, path) -> (path as? String)?.takeIf { File(it).exists() }?.let { name to it } }.toMap()
 
 /** نسخة في التنزيلات، تظهر في القائمة الرئيسية وتُعدّ. يعيد مسارها. */
 fun App.keepStatus(s: Status): String {
