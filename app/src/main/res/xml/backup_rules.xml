@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- السجل والإعدادات والأعداد، كي تعود بعد إعادة التثبيت. جلسات المواقع لا تغادر الجهاز. -->
+<full-backup-content>
+    <include domain="database" path="items.db" />
+    <include domain="database" path="items.db-wal" />
+    <include domain="sharedpref" path="settings.xml" />
+    <include domain="sharedpref" path="tally.xml" />
+</full-backup-content>

@@ -1,0 +1,128 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Dalw",
+  "mainBinaryName": "dalw",
+  "version": "1.0.0",
+  "identifier": "com.khaled.dalw.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build",
+    "devUrl": "http://localhost:1420",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "macOSPrivateApi": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Dalw",
+        "url": "index.html",
+        "width": 1320,
+        "height": 820,
+        "minWidth": 760,
+        "minHeight": 480,
+        "center": true,
+        "decorations": false,
+        "transparent": true,
+        "visible": false,
+        "shadow": true,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob: https: http:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "publisher": "Khaled Idrees",
+    "copyright": "© 2026 Khaled Idrees",
+    "category": "Utility",
+    "shortDescription": "Dalw download manager",
+    "longDescription": "Download files, videos, photos and torrents from anywhere, with no ads.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "externalBin": [
+      "binaries/dalw-native-host"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "torrent"
+        ],
+        "name": "BitTorrent file",
+        "description": "BitTorrent metadata file",
+        "mimeType": "application/x-bittorrent",
+        "role": "Viewer"
+      }
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "../../packaging/windows/installer-hooks.nsh",
+        "displayLanguageSelector": false,
+        "languages": [
+          "Arabic",
+          "English"
+        ],
+        "installerIcon": "icons/icon.ico"
+      },
+      "wix": {
+        "fragmentPaths": [
+          "../../packaging/windows/native-host.wxs"
+        ],
+        "componentRefs": [
+          "DalwNativeHostRegistration"
+        ]
+      }
+    },
+    "linux": {
+      "deb": {
+        "depends": [
+          "ffmpeg"
+        ],
+        "files": {},
+        "desktopTemplate": "../../packaging/linux/dalw.desktop",
+        "postInstallScript": "../../packaging/linux/postinst.sh",
+        "preRemoveScript": "../../packaging/linux/prerm.sh"
+      },
+      "rpm": {
+        "depends": [
+          "/usr/bin/ffmpeg"
+        ],
+        "desktopTemplate": "../../packaging/linux/dalw.desktop",
+        "postInstallScript": "../../packaging/linux/postinst.sh",
+        "preRemoveScript": "../../packaging/linux/prerm.sh"
+      },
+      "appimage": {
+        "bundleMediaFramework": false
+      }
+    },
+    "resources": {
+      "../../extension/build/chromium/": "extension/chromium/",
+      "../../extension/build/firefox/": "extension/firefox/",
+      "../../LICENSE": "licenses/LICENSE.txt",
+      "../../THIRD_PARTY.md": "licenses/THIRD_PARTY.md"
+    },
+    "homepage": "https://dalw.khaledidrees.com"
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZFMzIwMkM0RUJCMkEwMUEKUldRYW9MTHJ4QUl5L2p6czNlV2M1V25nYU1hdUc3QUM3ZkpaSGZCUkE0cHgrMytGR21Yb2xsU0sK",
+      "endpoints": [
+        "https://raw.githubusercontent.com/ekhaledidrees-dot/dalw/windows/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

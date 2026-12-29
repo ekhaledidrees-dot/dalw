@@ -1,0 +1,30 @@
+Dalw (دلو)
+Copyright (C) 2026 Khaled Idrees (خالد ادريس)
+https://khaledidrees.com · https://dalw.khaledidrees.com
+
+The source code is licensed under the GNU General Public License, version 3 only
+(see LICENSE), with the following additional terms, as allowed by its section 7:
+
+1. (7b) Copies and modified versions must keep this NOTICE file and the author
+   attribution "Khaled Idrees, https://khaledidrees.com" in the source files and
+   in the screen or page that shows the app's legal notices.
+2. (7c) Modified versions must be clearly marked as changed and must not be
+   presented as the original Dalw or as coming from Khaled Idrees.
+3. (7d) The name and photo of the author may not be used for publicity of
+   modified versions.
+4. (7e) No rights are granted under trademark law for the names "دلو" and "Dalw"
+   or for the bucket logo. A modified version needs its own name and logo.
+
+The author's photo and the personal dedication are not covered by the GPL.
+They may be shipped only with unmodified copies.
+
+Official copies are signed with one certificate. SHA-256:
+65d938d61c44ead78ef2526cc58d67570d88656b1723b47fc152971dbbac03f7
+The same value is published at https://khaledidrees.com/.well-known/assetlinks.json
+Check a file: https://dalw.khaledidrees.com/verify/
+
+----------------------------------------------------------------------
+
+كود «دلو» برخصة GPL-3.0. من ينشر نسخة معدلة: يغيّر اسمها وشعارها، ويذكر أنها
+معدلة، ويُبقي اسم صاحبها الأصلي في الكود، وينشر كودها بالرخصة نفسها.
+اسم «دلو» وشعاره وصورة صاحبه وإهداؤه ليست ضمن الرخصة.

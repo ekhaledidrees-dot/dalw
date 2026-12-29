@@ -1,0 +1,405 @@
+{
+  "extensionName": {
+    "message": "دلو: مدير التنزيل"
+  },
+  "extensionDescription": {
+    "message": "يرسل التنزيلات والفيديوهات والروابط إلى برنامج دلو على حاسوبك."
+  },
+  "extensionOptions": {
+    "message": "خيارات إضافة دلو"
+  },
+  "downloadManager": {
+    "message": "مدير التنزيل"
+  },
+  "connected": {
+    "message": "متصل"
+  },
+  "checking": {
+    "message": "جارٍ التحقق…"
+  },
+  "notConnected": {
+    "message": "غير متصل"
+  },
+  "integrationMissing": {
+    "message": "ربط المتصفح غير مثبّت"
+  },
+  "dalwUnreachable": {
+    "message": "برنامج دلو لا يستجيب"
+  },
+  "repairHint": {
+    "message": "افتح دلو، ثم الإعدادات ‹ تكامل المتصفح، واضغط «إصلاح»."
+  },
+  "startOrRepairHint": {
+    "message": "شغّل دلو. تبقى التنزيلات في المتصفح حتى يعمل."
+  },
+  "details": {
+    "message": "التفاصيل: $value1$",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "startDalw": {
+    "message": "تشغيل دلو"
+  },
+  "retry": {
+    "message": "إعادة المحاولة"
+  },
+  "captureDownloads": {
+    "message": "التقاط التنزيلات"
+  },
+  "disabledInSettings": {
+    "message": "معطّل من الإعدادات"
+  },
+  "capturePaused": {
+    "message": "متوقف، والمتصفح ينزّل بنفسه"
+  },
+  "matchingOpenInDalw": {
+    "message": "الملفات المطابقة تُفتح في دلو"
+  },
+  "pauseCapture": {
+    "message": "إيقاف الالتقاط مؤقتًا"
+  },
+  "mediaOnPage": {
+    "message": "وسائط هذه الصفحة"
+  },
+  "download": {
+    "message": "تنزيل"
+  },
+  "noMedia": {
+    "message": "لا وسائط حتى الآن"
+  },
+  "playMediaHint": {
+    "message": "شغّل فيديو أو صوتًا في الصفحة ليظهر هنا."
+  },
+  "allLinks": {
+    "message": "كل الروابط"
+  },
+  "allImages": {
+    "message": "كل الصور"
+  },
+  "allVideos": {
+    "message": "كل الفيديوهات"
+  },
+  "openDalw": {
+    "message": "فتح دلو"
+  },
+  "options": {
+    "message": "الخيارات"
+  },
+  "sentToDalw": {
+    "message": "أُرسل إلى دلو"
+  },
+  "sentOne": {
+    "message": "أُرسل عنصر واحد إلى دلو"
+  },
+  "sentMany": {
+    "message": "عدد العناصر المرسلة إلى دلو: $value1$",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "nothingFound": {
+    "message": "لا شيء في هذه الصفحة"
+  },
+  "somethingWentWrong": {
+    "message": "حدث خطأ"
+  },
+  "extensionRestarting": {
+    "message": "تعيد إضافة دلو تشغيل نفسها، حاول مجددًا"
+  },
+  "browserIntegration": {
+    "message": "ربط دلو بالمتصفح"
+  },
+  "settingsFollowApp": {
+    "message": "الإعدادات من برنامج دلو."
+  },
+  "syncFromDalw": {
+    "message": "مزامنة من دلو"
+  },
+  "captureHint": {
+    "message": "إرسال تنزيلات المتصفح المطابقة إلى دلو."
+  },
+  "showVideoButton": {
+    "message": "إظهار زر التنزيل فوق الفيديو"
+  },
+  "showVideoButtonHint": {
+    "message": "يظهر الزر عند المرور فوق الفيديو."
+  },
+  "smallButton": {
+    "message": "زر صغير"
+  },
+  "smallButtonHint": {
+    "message": "أيقونة دائرية فقط، تغطي مساحة أقل من الفيديو."
+  },
+  "movableButton": {
+    "message": "تحريك زر الفيديو"
+  },
+  "movableButtonHint": {
+    "message": "اسحب الزر إلى مكان لا يغطي أزرار المشغّل. يتذكر دلو مكانه في كل موقع."
+  },
+  "savedPositions": {
+    "message": "أماكن الزر المحفوظة"
+  },
+  "savedPositionsHint": {
+    "message": "مواقع حرّكت فيها زر الفيديو."
+  },
+  "removeSelected": {
+    "message": "حذف المحدد"
+  },
+  "dragToMove": {
+    "message": "اسحب للتحريك"
+  },
+  "bypassKey": {
+    "message": "مفتاح التجاوز"
+  },
+  "bypassKeyHint": {
+    "message": "اضغطه مع النقر على رابط ليبقى التنزيل في المتصفح."
+  },
+  "holdToCapture": {
+    "message": "الالتقاط بالمفتاح فقط"
+  },
+  "holdToCaptureHint": {
+    "message": "ينزّل المتصفح كعادته، واضغط المفتاح مع النقر لترسل الرابط إلى دلو. اختر مفتاحًا أعلاه أولًا."
+  },
+  "none": {
+    "message": "بلا"
+  },
+  "captureFileTypes": {
+    "message": "أنواع الملفات الملتقطة"
+  },
+  "captureFileTypesHint": {
+    "message": "لواحق تفصل بينها مسافات. تُقبل الرموز البديلة، مثل $value1$.",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "captureMimeTypes": {
+    "message": "أنواع MIME الملتقطة"
+  },
+  "captureMimeTypesHint": {
+    "message": "نوع في كل سطر. ما ينتهي بـ $value1$ أو $value2$ أو $value3$ يُعد بادئة.",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      },
+      "value2": {
+        "content": "$2"
+      },
+      "value3": {
+        "content": "$3"
+      }
+    }
+  },
+  "minSize": {
+    "message": "أقل حجم (كيلوبايت)"
+  },
+  "minSizeHint": {
+    "message": "الملفات الأصغر تبقى في المتصفح. الصفر يعني بلا حد."
+  },
+  "excludeSites": {
+    "message": "لا تلتقط من هذه المواقع"
+  },
+  "excludeSitesHint": {
+    "message": "موقع في كل سطر: $value1$ أو $value2$ أو $value3$.",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      },
+      "value2": {
+        "content": "$2"
+      },
+      "value3": {
+        "content": "$3"
+      }
+    }
+  },
+  "videoSites": {
+    "message": "مواقع يقرأ دلو دقّاتها"
+  },
+  "videoSitesHint": {
+    "message": "في هذه المواقع يسأل زر الفيديو برنامج دلو عن الدقات المتاحة."
+  },
+  "resetDefaults": {
+    "message": "استعادة الافتراضي"
+  },
+  "save": {
+    "message": "حفظ"
+  },
+  "localOverridesApp": {
+    "message": "الإعدادات من برنامج دلو$value1$. الحفظ هنا يغيّرها في هذا المتصفح فقط.",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "usingLocalSettings": {
+    "message": "تُستعمل إعدادات هذا المتصفح. زر «مزامنة من دلو» يعيد إعدادات البرنامج."
+  },
+  "saved": {
+    "message": "تم الحفظ."
+  },
+  "couldNotSave": {
+    "message": "تعذّر الحفظ."
+  },
+  "defaultsRestored": {
+    "message": "عاد الافتراضي. اضغط «حفظ» لتثبيته."
+  },
+  "askingDalw": {
+    "message": "جارٍ سؤال دلو…"
+  },
+  "settingsSynced": {
+    "message": "تمت المزامنة من دلو."
+  },
+  "syncFailed": {
+    "message": "تعذّر الوصول إلى دلو: $value1$. هل البرنامج يعمل؟",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "noAnswer": {
+    "message": "بلا رد"
+  },
+  "downloadWithDalw": {
+    "message": "تنزيل بدلو"
+  },
+  "downloadSelectionWithDalw": {
+    "message": "تنزيل روابط التحديد بدلو"
+  },
+  "downloadAllLinksWithDalw": {
+    "message": "تنزيل كل الروابط بدلو"
+  },
+  "downloadAllImagesWithDalw": {
+    "message": "تنزيل كل الصور بدلو"
+  },
+  "downloadAllVideosWithDalw": {
+    "message": "تنزيل كل الفيديوهات بدلو"
+  },
+  "downloadThisVideo": {
+    "message": "تنزيل هذا الفيديو بدلو"
+  },
+  "hideDalwForVideo": {
+    "message": "إخفاء زر دلو عن هذا الفيديو"
+  },
+  "hideDalwUntilReload": {
+    "message": "إخفاء زر دلو عن هذا الفيديو حتى إعادة تحميل الصفحة"
+  },
+  "findingQualities": {
+    "message": "جارٍ البحث عن الدقات…"
+  },
+  "bestQuality": {
+    "message": "أفضل دقة"
+  },
+  "downloadBeforeList": {
+    "message": "تنزيل الآن دون انتظار القائمة"
+  },
+  "detected": {
+    "message": "تم العثور عليه"
+  },
+  "overlayRestarting": {
+    "message": "تعيد إضافة دلو تشغيل نفسها، حاول بعد لحظة."
+  },
+  "thisVideo": {
+    "message": "هذا الفيديو"
+  },
+  "video": {
+    "message": "فيديو"
+  },
+  "audioOnly": {
+    "message": "صوت فقط"
+  },
+  "audio": {
+    "message": "صوت"
+  },
+  "stream": {
+    "message": "بث"
+  },
+  "otherStreams": {
+    "message": "وسائط أخرى في الصفحة"
+  },
+  "streamsOnPage": {
+    "message": "وسائط هذه الصفحة"
+  },
+  "noStreams": {
+    "message": "لا شيء للتنزيل بعد. شغّل الفيديو ثم حاول مجددًا."
+  },
+  "sending": {
+    "message": "جارٍ الإرسال…"
+  },
+  "dalwUnavailable": {
+    "message": "دلو غير متاح"
+  },
+  "failed": {
+    "message": "فشل"
+  },
+  "couldNotReachDalw": {
+    "message": "تعذّر الوصول إلى دلو"
+  },
+  "badgeUnreachable": {
+    "message": "لا يستجيب"
+  },
+  "badgeMissing": {
+    "message": "ربط المتصفح غير مثبّت"
+  },
+  "downloadKept": {
+    "message": "بقي التنزيل في المتصفح ($value1$)",
+    "placeholders": {
+      "value1": {
+        "content": "$1"
+      }
+    }
+  },
+  "videoIntegrationMissing": {
+    "message": "ربط المتصفح غير مثبّت. افتح دلو، ثم الإعدادات ‹ تكامل المتصفح."
+  },
+  "videoDalwNotRunning": {
+    "message": "برنامج دلو لا يعمل. هذه الوسائط الموجودة في الصفحة."
+  },
+  "videoProbeTimeout": {
+    "message": "طالت قراءة الصفحة. هذه الوسائط الموجودة فيها."
+  },
+  "videoCookiesFailed": {
+    "message": "تعذّرت قراءة ملفات ارتباط المتصفح. هذه الوسائط الموجودة في الصفحة."
+  },
+  "videoLoginRequired": {
+    "message": "هذا الفيديو لا يظهر إلا بعد تسجيل الدخول إلى الموقع في هذا المتصفح."
+  },
+  "videoFormatsFailed": {
+    "message": "تعذّرت قراءة دقات الفيديو. هذه الوسائط الموجودة في الصفحة، وقد يكون بعضها صورة أو صوتًا فقط."
+  },
+  "videoSiteExcluded": {
+    "message": "دلو متوقف في هذا الموقع بحسب إعداداتك."
+  },
+  "videoNoFormats": {
+    "message": "لا دقات قابلة للتنزيل في هذه الصفحة."
+  },
+  "videoDeclined": {
+    "message": "رفض دلو هذا الفيديو"
+  },
+  "mediaGone": {
+    "message": "لم تعد هذه الوسائط موجودة. هل تغيّرت الصفحة؟"
+  },
+  "clearMedia": {
+    "message": "مسح"
+  },
+  "clearMediaHint": {
+    "message": "مسح القائمة. ما تشغّله الصفحة لاحقًا يظهر من جديد."
+  },
+  "quality": {
+    "message": "الدقة"
+  },
+  "downloadPost": {
+    "message": "تنزيل هذا المنشور"
+  },
+  "pickInDalw": {
+    "message": "اختر الصور والفيديوهات في دلو"
+  }
+}

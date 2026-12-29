@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- راجع backup_rules.xml. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="database" path="items.db" />
+        <include domain="database" path="items.db-wal" />
+        <include domain="sharedpref" path="settings.xml" />
+        <include domain="sharedpref" path="tally.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="items.db" />
+        <include domain="database" path="items.db-wal" />
+        <include domain="sharedpref" path="settings.xml" />
+        <include domain="sharedpref" path="tally.xml" />
+    </device-transfer>
+</data-extraction-rules>
