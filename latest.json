@@ -1,15 +1,15 @@
 {
- "code": 15,
- "name": "1.5.7",
- "notes": "صور منشورات فيسبوك العامة تنزل خلال ثوانٍ، وإنستغرام أسرع.",
+ "code": 16,
+ "name": "1.5.8",
+ "notes": "زر التنزيل في بوت تلغرام يفتح دلو على الفيديو مباشرة.",
  "files": {
   "arm64-v8a": {
-   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.7.apk",
-   "sha256": "10fff3aaf59aca8a776bb002661d5a78cc477bace3d251154e0524529395b3d7"
+   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.8.apk",
+   "sha256": "2dbf89343fa2c64f8d425a29175d4a73e23b38dba832598c34c505067cdb2cb5"
   },
   "armeabi-v7a": {
-   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.7-old-phones.apk",
-   "sha256": "1640f0256e1d84ae53464abc882219f39d1e1117d6c42ad25792d19283fae35e"
+   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.8-old-phones.apk",
+   "sha256": "170f18cebc8ab6a4c0e6f38e9fe196c12a9ecbea91e73fabfa033abde2ac3239"
   }
  }
 }
