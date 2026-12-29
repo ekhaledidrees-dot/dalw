@@ -211,7 +211,12 @@ function dalw_feedback(WP_REST_Request $request) {
     }
     if ($today < DALW_MAILS_PER_DAY) {
         $headers = is_email($contact) ? array('Reply-To: ' . $contact) : array();
-        wp_mail(get_option('admin_email'), 'دلو - ' . $title, $body, $headers);
+        // بعض الاستضافات تعطل mail()، فيرمي wp_mail خطأ قاتلًا. الرسالة محفوظة، فلا يفشل الطلب.
+        try {
+            wp_mail(get_option('admin_email'), 'دلو - ' . $title, $body, $headers);
+        } catch (Throwable $e) {
+            error_log('dalw mail: ' . $e->getMessage());
+        }
     }
     return new WP_REST_Response(array('ok' => true), 200);
 }
