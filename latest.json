@@ -1,15 +1,15 @@
 {
- "code": 14,
- "name": "1.5.6",
- "notes": "حفظ أفضل لحالات واتساب، وأسرع مع VPN، وسحب الرسائل لإخفائها.",
+ "code": 15,
+ "name": "1.5.7",
+ "notes": "صور منشورات فيسبوك العامة تنزل خلال ثوانٍ، وإنستغرام أسرع.",
  "files": {
   "arm64-v8a": {
-   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.6.apk",
-   "sha256": "ca9ef03c735fdb71496f74473fa19780806e3a95cd0bc3f4456e3893f982765b"
+   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.7.apk",
+   "sha256": "10fff3aaf59aca8a776bb002661d5a78cc477bace3d251154e0524529395b3d7"
   },
   "armeabi-v7a": {
-   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.6-old-phones.apk",
-   "sha256": "e0c4c4a6b00b58c5adfda5a6b7922ec6608eaeb774aedfe1242b006f73f436be"
+   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.7-old-phones.apk",
+   "sha256": "1640f0256e1d84ae53464abc882219f39d1e1117d6c42ad25792d19283fae35e"
   }
  }
 }
