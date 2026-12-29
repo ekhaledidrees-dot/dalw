@@ -21,8 +21,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
-/** الأعداد الوحيدة التي تخرج من الهاتف: كم ملفًا من كل نوع. لا روابط ولا أسماء ولا مواقع. */
-data class Counts(val videos: Long = 0, val images: Long = 0, val audios: Long = 0, val files: Long = 0) {
+/** الأعداد الوحيدة التي تخرج من الهاتف: كم ملفًا من كل نوع، ومجموع حجمها ومدتها. لا روابط ولا أسماء ولا مواقع. */
+data class Counts(val videos: Long = 0, val images: Long = 0, val audios: Long = 0, val files: Long = 0, val bytes: Long = 0, val seconds: Long = 0) {
     operator fun plus(paths: List<String>): Counts {
         var c = this
         paths.forEach { p ->
@@ -57,6 +57,8 @@ fun pingBody(id: String, version: String, c: Counts): String = buildJsonObject {
     put("images", c.images)
     put("audios", c.audios)
     put("files", c.files)
+    put("mb", c.bytes / (1024 * 1024))
+    put("minutes", c.seconds / 60)
 }.toString()
 
 class Tally(context: Context, http: OkHttpClient) {
@@ -65,24 +67,26 @@ class Tally(context: Context, http: OkHttpClient) {
     private val client = http.newBuilder().cookieJar(CookieJar.NO_COOKIES).followRedirects(false).build()
     private val sending = AtomicBoolean()
 
-    /** ضغط المستخدم «حسنًا» بعد أن عرف ما يُرسل. لا إرسال قبل ذلك. */
+    /** ضغط المستخدم «حسنًا» بعد أن عرف ما يُرسل. لا إرسال قبل ذلك. الرقم يزيد كلما زاد ما يُرسل، فيُسأل من جديد. */
     var told: Boolean
-        get() = store.getBoolean("agreed", false)
-        set(value) = store.edit { putBoolean("agreed", value) }
+        get() = store.getBoolean("agreed2", false)
+        set(value) = store.edit { putBoolean("agreed2", value) }
 
-    private fun counts() = Counts(store.getLong("videos", 0), store.getLong("images", 0), store.getLong("audios", 0), store.getLong("files", 0))
+    private fun counts() = Counts(store.getLong("videos", 0), store.getLong("images", 0), store.getLong("audios", 0), store.getLong("files", 0), store.getLong("bytes", 0), store.getLong("seconds", 0))
 
     /** رقم عشوائي لا علاقة له بالجهاز، وغايته الوحيدة ألا يُعدّ المستخدم مرتين. */
     private fun id(): String = store.getString("id", null) ?: UUID.randomUUID().toString().also { store.edit { putString("id", it) } }
 
     @Synchronized
-    fun record(paths: List<String>) {
-        val c = counts() + paths
+    fun record(paths: List<String>, bytes: Long, seconds: Int) {
+        val c = (counts() + paths).let { it.copy(bytes = it.bytes + maxOf(bytes, 0), seconds = it.seconds + maxOf(seconds, 0)) }
         store.edit {
             putLong("videos", c.videos)
             putLong("images", c.images)
             putLong("audios", c.audios)
             putLong("files", c.files)
+            putLong("bytes", c.bytes)
+            putLong("seconds", c.seconds)
             putInt("completed", store.getInt("completed", 0) + 1)
         }
     }

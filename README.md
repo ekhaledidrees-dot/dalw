@@ -6,8 +6,8 @@
 
 ## التنزيل
 
-- الهواتف الحديثة: [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.4.apk)
-- الهواتف القديمة (32 بت): [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.4-old-phones.apk)
+- الهواتف الحديثة: [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.5.apk)
+- الهواتف القديمة (32 بت): [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.5-old-phones.apk)
 - موقع التطبيق: https://dalw.khaledidrees.com/
 
 النسخة الإنجليزية من الموقع: https://dalw.khaledidrees.com/en/
@@ -32,7 +32,7 @@
 
 ## الخصوصية والعدّادات
 
-لا يجمع التطبيق بيانات عن المستخدم. يرسل أعداد ما نُزّل من كل نوع مع رقم عشوائي ورقم الإصدار إلى `dalw.khaledidrees.com`، ولا يبدأ الإرسال قبل أن يضغط المستخدم «حسنًا». الاستقبال بإضافة ووردبريس في `server/dalw-stats`.
+لا يجمع التطبيق بيانات عن المستخدم. يرسل أعداد ما نُزّل من كل نوع ومجموع الحجم والمدة، مع رقم عشوائي ورقم الإصدار إلى `dalw.khaledidrees.com`، ولا يبدأ الإرسال قبل أن يضغط المستخدم «حسنًا». الاستقبال بإضافة ووردبريس في `server/dalw-stats`.
 
 ## بلا حساب
 

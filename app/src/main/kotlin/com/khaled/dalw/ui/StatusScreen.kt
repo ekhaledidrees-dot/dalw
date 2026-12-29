@@ -102,7 +102,7 @@ fun StatusScreen(onBack: () -> Unit) {
                 Toast.makeText(context, failed, Toast.LENGTH_SHORT).show()
             } else {
                 saved = saved + s.uri
-                context.dalw.saved(listOf(file.path))
+                context.dalw.saved(listOf(file.path), file.length())
             }
         }
     }

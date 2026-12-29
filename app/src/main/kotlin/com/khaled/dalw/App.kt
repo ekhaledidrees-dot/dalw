@@ -17,6 +17,7 @@ import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import coil3.video.VideoFrameDecoder
+import com.khaled.dalw.core.Kind
 import com.khaled.dalw.core.SpeedLimit
 import com.khaled.dalw.core.State
 import com.khaled.dalw.data.Analyzer
@@ -77,8 +78,8 @@ class App : Application(), SingletonImageLoader.Factory {
     val route = Route4()
 
     /** ملفات وصلت إلى الهاتف من خارج الطابور (حالات واتساب). */
-    fun saved(paths: List<String>) {
-        tally.record(paths)
+    fun saved(paths: List<String>, bytes: Long, seconds: Int = 0) {
+        tally.record(paths, bytes, seconds)
         scope.launch { tally.send() }
     }
 
@@ -110,7 +111,7 @@ class App : Application(), SingletonImageLoader.Factory {
         feedback.watchCrashes()
         // المهام المحلية (قص وتقسيم وضغط) ليست تنزيلات فلا تُعدّ. البدء فوري كي لا يفوتنا أول اكتمال.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            downloads.done.collect { if (it.state == State.DONE && !it.local) saved(it.files) }
+            downloads.done.collect { if (it.state == State.DONE && !it.local) saved(it.files, it.size, if (it.kind == Kind.VIDEO || it.kind == Kind.AUDIO) it.duration else 0) }
         }
         downloads.start()
         watchNetwork()

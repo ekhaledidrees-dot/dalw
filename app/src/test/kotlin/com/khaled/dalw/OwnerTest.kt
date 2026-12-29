@@ -24,8 +24,8 @@ class OwnerTest {
 
     @Test
     fun `ping carries numbers only`() {
-        val body = pingBody("abc", "1.3.0", Counts(1, 2, 3, 4))
-        assertEquals("""{"id":"abc","v":"1.3.0","videos":1,"images":2,"audios":3,"files":4}""", body)
+        val body = pingBody("abc", "1.3.0", Counts(1, 2, 3, 4, 5L * 1024 * 1024 + 9, 125))
+        assertEquals("""{"id":"abc","v":"1.3.0","videos":1,"images":2,"audios":3,"files":4,"mb":5,"minutes":2}""", body)
     }
 
     @Test

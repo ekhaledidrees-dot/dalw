@@ -141,7 +141,7 @@
     <string name="linkedin">LinkedIn</string>
     <string name="privacy_none">Dalw collects no personal data</string>
     <string name="privacy_sent_title">What is sent</string>
-    <string name="privacy_sent">How many videos, images, audio and other files you downloaded, a random number so you are not counted twice, and the app version. No links, names or sites. It goes to khaledidrees.com; the server sees your IP address like any visit; it may stay in ordinary hosting logs and is not stored with the counts.</string>
+    <string name="privacy_sent">How many videos, images, audio and other files you downloaded, their total size and length, a random number so you are not counted twice, and the app version. No links, names or sites. It goes to khaledidrees.com; the server sees your IP address like any visit; it may stay in ordinary hosting logs and is not stored with the counts.</string>
     <string name="privacy_local_title">What stays on your phone</string>
     <string name="privacy_local">Your files and download history. No account, no sign-in.</string>
     <string name="privacy_out_title">Other connections</string>
@@ -151,7 +151,7 @@
     <string name="send_amount">Send %1$s</string>
     <string name="later">Later</string>
     <string name="never_remind">Do not remind me</string>
-    <string name="counts_notice">Dalw sends only the number of downloads and of app users. It never looks at your data.</string>
+    <string name="counts_notice">Dalw sends only the number of downloads, their total size and length, and the number of users. It never looks at your data.</string>
     <string name="ok">OK</string>
     <string name="uninstall_app">Delete the app</string>
     <string name="trim">Trim a clip</string>
@@ -240,7 +240,7 @@
         <item>Watch the status in WhatsApp first.\n\nThen open the statuses icon in Dalw and save it before it disappears.</item>
         <item>Turn on Wi-Fi only so mobile data is not used.\n\nSet a speed limit, or hours when it may download.</item>
         <item>Update the site engine from Settings.\n\nIf it still fails, open the connection check.</item>
-        <item>No account and no personal data. I only receive the number of downloads and users, and the code is public.\n\nDownload what you own or have permission to download.</item>
+        <item>No account and no personal data. I only receive the number of downloads, their total size and length, and the number of users, and the code is public.\n\nDownload what you own or have permission to download.</item>
         <item>Write to me from the feedback page in Settings.\n\nA new version installs over the old one and keeps your downloads.</item>
         <item>Paste your first link and try it.\n\nIf Dalw helps you, support it or say a prayer for my mother.</item>
     </string-array>
