@@ -1,3 +1,4 @@
+// © 2026 Khaled Idrees (خالد ادريس) · https://khaledidrees.com · SPDX-License-Identifier: GPL-3.0-only
 package com.khaled.dalw.ui
 
 import android.content.ClipData
@@ -60,6 +61,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.khaled.dalw.R
+import com.khaled.dalw.data.VERIFY
+import com.khaled.dalw.data.isOfficial
 import kotlinx.coroutines.launch
 
 /** حسابات دعم صاحب التطبيق وروابطه. تُغيَّر من هنا وحده. */
@@ -181,6 +184,7 @@ fun SupportScreen(onBack: () -> Unit) {
 
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
     val links = LocalUriHandler.current
     Page(stringResource(R.string.about_me), onBack) {
         Image(painterResource(R.drawable.owner), null, Modifier.size(144.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer), contentScale = ContentScale.Crop)
@@ -188,6 +192,12 @@ fun AboutScreen(onBack: () -> Unit) {
         Text(stringResource(R.string.owner_role), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         Text(stringResource(R.string.owner_bio), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
         Mother()
+        if (remember { isOfficial(context) }) {
+            Panel(stringResource(R.string.official)) {
+                Text(stringResource(R.string.official_by), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+                TextButton({ runCatching { links.openUri(VERIFY) } }) { Text(stringResource(R.string.official_check)) }
+            }
+        }
         val wide = Modifier.fillMaxWidth().heightIn(min = 52.dp)
         Button({ runCatching { links.openUri(Owner.SITE) } }, wide) { Text(stringResource(R.string.my_site)) }
         OutlinedButton({ runCatching { links.openUri(Owner.LINKEDIN) } }, wide) { Text(stringResource(R.string.linkedin)) }
@@ -240,4 +250,16 @@ fun CountsNotice(onOk: () -> Unit, onUninstall: () -> Unit) {
         confirmButton = { Button(onOk) { Text(stringResource(R.string.ok)) } },
         dismissButton = { TextButton(onUninstall) { Text(stringResource(R.string.uninstall_app)) } },
     )
+}
+
+/** نسخة عدّلها غير صاحبها: نقولها للمستخدم ونعطيه الأصل، ولا نوقف التطبيق. */
+@Composable
+fun NotOfficial() {
+    val links = LocalUriHandler.current
+    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.not_official), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            TextButton({ runCatching { links.openUri(VERIFY) } }) { Text(stringResource(R.string.get_official)) }
+        }
+    }
 }

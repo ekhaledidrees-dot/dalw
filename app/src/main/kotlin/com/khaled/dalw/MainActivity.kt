@@ -1,3 +1,4 @@
+// © 2026 Khaled Idrees (خالد ادريس) · https://khaledidrees.com · SPDX-License-Identifier: GPL-3.0-only
 package com.khaled.dalw
 
 import com.khaled.dalw.data.TORRENT_FILE
@@ -73,6 +74,8 @@ import com.khaled.dalw.ui.BrowserScreen
 import com.khaled.dalw.ui.EngineStatus
 import com.khaled.dalw.ui.HomeActions
 import com.khaled.dalw.ui.HomeScreen
+import com.khaled.dalw.ui.NotOfficial
+import com.khaled.dalw.data.isOfficial
 import com.khaled.dalw.ui.SettingsScreen
 import com.khaled.dalw.ui.open
 import com.khaled.dalw.ui.share
@@ -302,10 +305,12 @@ class MainActivity : ComponentActivity() {
             copied.value = null
         }
 
+        val genuine = remember { isOfficial(this) }
         when (screen) {
             Screen.HOME -> HomeScreen(
                 items, live, hold, snack,
                 notice = {
+                    if (!genuine) NotOfficial()
                     if (!told) CountsNotice(onOk = ::tellDone, onUninstall = ::uninstall)
                     else if (offer) GuideOffer(onStart = { guide(true) }, onLater = { guide(false) })
                 },

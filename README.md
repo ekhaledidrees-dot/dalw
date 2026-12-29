@@ -6,14 +6,17 @@
 
 ## التنزيل
 
-- الهواتف الحديثة: [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.2.apk)
-- الهواتف القديمة (32 بت): [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.2-old-phones.apk)
+- الهواتف الحديثة: [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.3.apk)
+- الهواتف القديمة (32 بت): [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.3-old-phones.apk)
 - موقع التطبيق: https://dalw.khaledidrees.com/
+
+النسخة الإنجليزية من الموقع: https://dalw.khaledidrees.com/en/
 
 بصمة SHA-256 للملفين في [فرع الملفات](https://github.com/ekhaledidrees-dot/dalw/tree/apk).
 
 ## ماذا يفعل
 
+- **المنصات:** يوتيوب وإنستغرام وتيك توك وفيسبوك وإكس وثريدز وسناب شات (سبوتلايت) وبنترست وتلغرام وغيرها.
 - **من أي مكان:** لصق رابط، أو مشاركة من التطبيق نفسه، أو من المتصفح الداخلي.
 - **الصيغ:** كل دقة متاحة مع حجمها، وصوت MP3 بمعدل 192 أو 320، والصوت الأصلي بلا تحويل، والترجمة داخل الفيديو.
 - **الصور:** منشورات وألبومات كاملة، مع اختيار ما تريد منها.
@@ -70,5 +73,19 @@
 ## الرخصة
 
 التطبيق برخصة GPL-3.0 لأنه يضم ملفات youtubedl-android. المشاريع المستعملة: aria2 وOpenSSL (محرك التورنت، يُبنى بالأداة `scripts/build_aria2.sh`) وyt-dlp وgallery-dl وyoutubedl-android وFFmpeg وdav1d وx264 وLAME وXZ for Java وQuickJS وPython وOkHttp وCoil وخط IBM Plex Sans Arabic.
+
+### الاسم والشعار
+
+الرخصة تشمل الكود فقط. اسم «دلو» وشعاره وصورة صاحبه وإهداؤه ليست منها: من ينشر نسخة معدلة يغيّر اسمها وشعارها، ويذكر أنها معدلة، ويُبقي حقوق صاحبها، وينشر كودها. التفصيل في ملف [NOTICE](NOTICE).
+
+### النسخة الأصلية
+
+كل نسخة رسمية موقّعة بشهادة واحدة، بصمتها:
+
+```
+65d938d61c44ead78ef2526cc58d67570d88656b1723b47fc152971dbbac03f7
+```
+
+والبصمة نفسها منشورة على [موقع خالد ادريس](https://khaledidrees.com/.well-known/assetlinks.json). ولفحص ملف عندك: [صفحة التحقق](https://dalw.khaledidrees.com/verify/).
 
 نزّل ما تملكه أو ما أذن صاحبه بتنزيله.

@@ -1,3 +1,4 @@
+// © 2026 Khaled Idrees (خالد ادريس) · https://khaledidrees.com · SPDX-License-Identifier: GPL-3.0-only
 package com.khaled.dalw.ui
 
 import androidx.compose.foundation.Image
@@ -52,7 +53,7 @@ private const val SUPPORT_CARD = 4
 
 /** أيقونة كل بطاقة، بترتيب العناوين في الموارد. */
 private val ICONS = listOf(
-    R.drawable.ic_download, R.drawable.ic_check, R.drawable.ic_globe, R.drawable.ic_heart, R.drawable.ic_heart, R.drawable.ic_share, R.drawable.ic_globe, R.drawable.ic_video, R.drawable.ic_image, R.drawable.ic_video, R.drawable.ic_video, R.drawable.ic_image, R.drawable.ic_image, R.drawable.ic_link, R.drawable.ic_paste, R.drawable.ic_video, R.drawable.ic_audio, R.drawable.ic_image, R.drawable.ic_file, R.drawable.ic_globe, R.drawable.ic_pause, R.drawable.ic_trim, R.drawable.ic_status, R.drawable.ic_offline, R.drawable.ic_retry, R.drawable.ic_lock, R.drawable.ic_top, R.drawable.ic_download,
+    R.drawable.ic_download, R.drawable.ic_check, R.drawable.ic_globe, R.drawable.ic_heart, R.drawable.ic_heart, R.drawable.ic_share, R.drawable.ic_globe, R.drawable.ic_video, R.drawable.ic_image, R.drawable.ic_video, R.drawable.ic_video, R.drawable.ic_image, R.drawable.ic_image, R.drawable.ic_link, R.drawable.ic_video, R.drawable.ic_image, R.drawable.ic_paste, R.drawable.ic_video, R.drawable.ic_audio, R.drawable.ic_image, R.drawable.ic_file, R.drawable.ic_globe, R.drawable.ic_pause, R.drawable.ic_trim, R.drawable.ic_status, R.drawable.ic_offline, R.drawable.ic_retry, R.drawable.ic_lock, R.drawable.ic_top, R.drawable.ic_download,
 )
 
 /** رحلة تعليمية: بطاقات تُقلَّب: صاحب التطبيق والدعم أولًا، ثم المنصات والميزات. */

@@ -1,3 +1,4 @@
+// © 2026 Khaled Idrees (خالد ادريس) · https://khaledidrees.com · SPDX-License-Identifier: GPL-3.0-only
 package com.khaled.dalw.core
 
 import java.io.IOException
@@ -311,6 +312,88 @@ fun parseSpotlight(html: String, page: String, size: (String) -> Long = { 0 }): 
     })
 }
 
+// ---------- ثريدز ----------
+
+private val THREAD = Regex("/(?:post|t)/([A-Za-z0-9_-]{8,})")
+
+/** رابط منشور ثريدز: صريح، أو من زر المشاركة. */
+fun isThread(url: String): Boolean {
+    val (host, _) = parts(url) ?: return false
+    return host in setOf("threads.com", "threads.net") && (THREAD.containsMatchIn(url) || "/share/" in url)
+}
+
+/** منشور ثريدز: [video] حين يكون فيديو واحدًا بدقاته، وإلا فملفاته في [post]. */
+class Thread(val post: Post, val video: MediaInfo?)
+
+private val REPRESENTATION = Regex("<Representation ([^>]*)>.*?<BaseURL>([^<]+)</BaseURL>", RegexOption.DOT_MATCHES_ALL)
+private val ATTRIBUTE = Regex("([A-Za-z]+)=\"([^\"]*)\"")
+
+private fun side(o: JsonElement?, name: String) = (o[name] as? JsonPrimitive)?.intOrNull ?: 0
+
+private fun threadVideo(post: JsonObject, code: String, title: String, page: String, size: (String) -> Long): MediaInfo? {
+    val plain = post["video_versions"].items.filter { it["url"].text != null }.maxByOrNull { side(it, "width") } ?: return null
+    val sound = (post["has_audio"] as? JsonPrimitive)?.booleanOrNull != false
+    val manifest = post["video_dash_manifest"].text.orEmpty()
+    val length = PERIOD.find(manifest.substringAfter("mediaPresentationDuration=\"", "").substringBefore('.') + "S")?.groupValues?.drop(1)?.fold(0) { sum, n -> sum * 60 + (n.toIntOrNull() ?: 0) } ?: 0
+    return MediaInfo(buildJsonObject {
+        put("id", code)
+        put("title", title)
+        put("webpage_url", page)
+        put("duration", length)
+        post["image_versions2"]["candidates"].items.firstOrNull()["url"].text?.let { put("thumbnail", it) }
+        putJsonArray("formats") {
+            addJsonObject {
+                val url = plain["url"].text!!
+                put("format_id", "threads")
+                put("url", url)
+                put("ext", "mp4")
+                size(url).let { if (it > 0) put("filesize", it) }
+                put("protocol", "https")
+                put("vcodec", "avc1")
+                put("acodec", if (sound) "mp4a" else "none")
+                put("width", side(plain, "width").let { if (it > 0) it else side(post, "original_width") })
+                put("height", side(plain, "height").let { if (it > 0) it else side(post, "original_height") })
+            }
+            // دقات أعلى أو أخف: كل واحدة ملف كامل، والصوت في ملف وحده.
+            REPRESENTATION.findAll(manifest).forEach { r ->
+                val a = ATTRIBUTE.findAll(r.groupValues[1]).associate { it.groupValues[1] to it.groupValues[2] }
+                val file = unescape(r.groupValues[2]).takeIf { it.startsWith("https://") } ?: return@forEach
+                val video = a["mimeType"] == "video/mp4"
+                if (!video && a["mimeType"] != "audio/mp4") return@forEach
+                addJsonObject {
+                    put("format_id", a["id"] ?: return@addJsonObject)
+                    put("url", file)
+                    put("ext", if (video) "mp4" else "m4a")
+                    a["FBContentLength"]?.toLongOrNull()?.let { put("filesize", it) }
+                    a["bandwidth"]?.toLongOrNull()?.let { put("tbr", it / 1000) }
+                    put("protocol", "https")
+                    put("vcodec", if (video) a["codecs"] ?: "avc1" else "none")
+                    put("acodec", if (video) "none" else a["codecs"] ?: "mp4a")
+                    if (video) {
+                        put("width", a["width"]?.toIntOrNull() ?: 0)
+                        put("height", a["height"]?.toIntOrNull() ?: 0)
+                    }
+                }
+            }
+        }
+    })
+}
+
+/** بيانات المنشور العام داخل صفحته. في الصفحة منشورات أخرى، فلا نأخذ إلا المطلوب، أو ما اقتبسه حين يكون نصًا فقط. */
+fun parseThread(html: String, page: String, size: (String) -> Long = { 0 }): Thread? {
+    val code = THREAD.find(page)?.groupValues?.get(1) ?: return null
+    val asked = jsonBlocks(html, code).flatMap { it.objects() }
+        .firstOrNull { it["code"].text == code && ("image_versions2" in it || "carousel_media" in it || "video_versions" in it) } ?: return null
+    fun media(o: JsonElement?) = o["carousel_media"].items.ifEmpty { listOfNotNull(o) }.mapNotNull(::instagramMedia)
+    val quoted = asked["text_post_app_info"]["share_info"]["quoted_post"] as? JsonObject
+    val post = if (media(asked).isEmpty() && quoted != null) quoted else asked
+    val files = media(post)
+    if (files.isEmpty()) return null
+    val title = headline(asked["caption"]["text"].text, "threads_$code")
+    val video = if (files.size == 1 && files[0].video) threadVideo(if (post["carousel_media"].items.size == 1) post["carousel_media"].items[0] as JsonObject else post, code, title, page, size) else null
+    return Thread(Post(page, title, files[0].preview, files), video)
+}
+
 // ---------- الشبكة ----------
 
 private const val DESKTOP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36"
@@ -444,13 +527,25 @@ class Social(private val http: OkHttpClient) {
     suspend fun spotlight(url: String): MediaInfo? = withContext(Dispatchers.IO) {
         val r = http.read(Request.Builder().url(url).header("User-Agent", "Dalw/1 (+android download manager)").build())
         if (r.code != 200) return@withContext null
-        parseSpotlight(r.body, r.url) { file ->
-            try {
-                http.newCall(Request.Builder().url(file).head().build()).execute().use { it.header("Content-Length")?.toLongOrNull() ?: 0 }
-            } catch (_: IOException) {
-                0
-            }
+        parseSpotlight(r.body, r.url, ::length)
+    }
+
+    /** الصفحة تحمل المنشور حين تُطلب كصفحة تُفتح، ولا تحتاج إلى انتحال متصفح. */
+    suspend fun thread(url: String): Thread? = withContext(Dispatchers.IO) {
+        val request = browse(url).newBuilder().header("User-Agent", "Dalw/1 (+android download manager)").build()
+        repeat(3) { attempt ->
+            if (attempt > 0) delay(800)
+            val r = http.read(request)
+            if (r.code == 404) return@withContext null
+            if (r.code == 200) parseThread(r.body, r.url, ::length)?.let { return@withContext it }
         }
+        null
+    }
+
+    private fun length(file: String): Long = try {
+        http.newCall(Request.Builder().url(file).head().build()).execute().use { it.header("Content-Length")?.toLongOrNull() ?: 0 }
+    } catch (_: IOException) {
+        0
     }
 
     suspend fun telegram(channel: String, limit: Int, message: Long = 0): List<Post> = withContext(Dispatchers.IO) {

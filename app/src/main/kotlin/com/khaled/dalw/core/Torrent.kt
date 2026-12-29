@@ -1,3 +1,4 @@
+// © 2026 Khaled Idrees (خالد ادريس) · https://khaledidrees.com · SPDX-License-Identifier: GPL-3.0-only
 package com.khaled.dalw.core
 
 /** رابط magnet داخل نص ملصق أو مشارَك. */

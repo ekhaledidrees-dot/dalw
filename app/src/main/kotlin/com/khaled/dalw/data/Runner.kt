@@ -1,5 +1,7 @@
+// © 2026 Khaled Idrees (خالد ادريس) · https://khaledidrees.com · SPDX-License-Identifier: GPL-3.0-only
 package com.khaled.dalw.data
 
+import com.khaled.dalw.R
 import com.khaled.dalw.core.MegaCrypto
 import com.khaled.dalw.core.megaLink
 import com.khaled.dalw.core.parseReadout
@@ -33,6 +35,7 @@ import com.khaled.dalw.core.extOf
 import com.khaled.dalw.core.extOfUrl
 import com.khaled.dalw.core.instagramCode
 import com.khaled.dalw.core.isFacebookPost
+import com.khaled.dalw.core.isThread
 import com.khaled.dalw.core.kindOf
 import com.khaled.dalw.core.nameFrom
 import com.khaled.dalw.core.probe
@@ -161,7 +164,7 @@ class Runner(
                 val named = item.copy(title = album.title.ifBlank { item.site })
                 val thumb = album.pics.firstNotNullOfOrNull { it.preview }
                 // ألبوم الموقع المعروف كله للمنشور، أما صور صفحة مجهولة فأولها يكفي.
-                val whole = instagramCode(item.url) != null || isFacebookPost(item.url) || profileOf(item.url) != null
+                val whole = instagramCode(item.url) != null || isFacebookPost(item.url) || isThread(item.url) || profileOf(item.url) != null
                 val r = if (album.direct) direct(named, Plan.Direct((if (whole) album.pics else album.pics.take(1)).map { it.url }, analyzer.headers(item.url)), work, show)
                 else gallery(named, Plan.Gallery(count = album.pics.size), work, show)
                 r.named(named.title, thumb, if (r.files.all { kindOf(extOf(it.name)) == Kind.VIDEO }) Kind.VIDEO else Kind.IMAGE)
@@ -582,7 +585,7 @@ class Runner(
         val args = listOf("-ss", seconds(plan.from), "-to", seconds(plan.to), "-i", source.path, "-map", "0:v?", "-map", "0:a?", "-c", "copy", "-avoid_negative_ts", "make_zero") +
             (if (ext == "mp4" || ext == "m4a") listOf("-movflags", "+faststart") else emptyList()) + out.path
         if (!encode(args, (plan.to - plan.from) / 1000.0, show)) throw lastError()
-        return Result(listOf(storage.publish(out, "${safeName(source.nameWithoutExtension, 150)} - قص.$ext")))
+        return Result(listOf(storage.publish(out, context.getString(R.string.trimmed, safeName(source.nameWithoutExtension, 150)) + ".$ext")))
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)

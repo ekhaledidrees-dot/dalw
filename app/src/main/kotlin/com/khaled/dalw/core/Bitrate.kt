@@ -1,3 +1,4 @@
+// © 2026 Khaled Idrees (خالد ادريس) · https://khaledidrees.com · SPDX-License-Identifier: GPL-3.0-only
 package com.khaled.dalw.core
 
 /** معدل الفيديو المطلوب بالبت في الثانية. لا يتجاوز 70% من معدل الأصل، فيخرج الملف أصغر دائمًا تقريبًا. */
