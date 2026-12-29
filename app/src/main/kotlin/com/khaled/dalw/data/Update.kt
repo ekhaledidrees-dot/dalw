@@ -130,9 +130,8 @@ class Updates(private val context: Context, http: OkHttpClient) {
         }
     }
 
-    /** إشعار واحد لكل إصدار، ومرة في الأسبوع على الأكثر مهما كثرت الإصدارات. */
+    /** تذكير مرة في الأسبوع ما دام التطبيق قديمًا، مهما كثرت الإصدارات. */
     fun announce(release: Release) {
-        if (store.getInt("announced", 0) >= release.code) return
         if (System.currentTimeMillis() - store.getLong("announcedAt", 0) < WEEK) return
         val manager = context.getSystemService<NotificationManager>() ?: return
         manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.channel_update), NotificationManager.IMPORTANCE_DEFAULT))
@@ -142,10 +141,10 @@ class Updates(private val context: Context, http: OkHttpClient) {
             NOTICE,
             Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_download)
                 .setContentTitle(context.getString(R.string.update_title, release.name))
-                .setContentText(context.getString(R.string.update_keep))
+                .setContentText(context.getString(R.string.update_fixed))
                 .setContentIntent(tap).setAutoCancel(true).build(),
         )
-        store.edit { putInt("announced", release.code).putLong("announcedAt", System.currentTimeMillis()) }
+        store.edit { putLong("announcedAt", System.currentTimeMillis()) }
     }
 
     /** فحص يومي ولو لم يُفتح التطبيق. */

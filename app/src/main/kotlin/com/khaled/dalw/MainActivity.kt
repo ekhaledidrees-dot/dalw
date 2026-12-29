@@ -464,7 +464,12 @@ class ShareActivity : ComponentActivity() {
             return
         }
         val text = when (intent.action) {
-            Intent.ACTION_VIEW -> intent.dataString
+            // رابط الموقع /open/#u=… يحمل رابط الفيديو بعد علامة #، فلا يصل إلى سجل الموقع.
+            Intent.ACTION_VIEW -> if (data?.host == "dalw.khaledidrees.com" && data.path == "/open/") {
+                Uri.decode(data.encodedFragment.orEmpty().removePrefix("u="))
+            } else {
+                intent.dataString
+            }
             Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
             else -> intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.getStringExtra(Intent.EXTRA_SUBJECT)
         }

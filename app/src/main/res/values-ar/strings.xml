@@ -269,6 +269,7 @@
     <string name="suggest_write">اكتبه</string>
     <string name="update_title">نسخة جديدة %1$s</string>
     <string name="update_keep">تنزيلاتك وملفاتك تبقى كما هي.</string>
+    <string name="update_fixed">حُلّت فيها مشاكل. حدّث، وتنزيلاتك تبقى كما هي.</string>
     <string name="update_now">تحديث</string>
     <string name="update_failed">تعذّر تنزيل التحديث</string>
     <string name="updated">تم التحديث إلى %1$s. تنزيلاتك كما هي.</string>

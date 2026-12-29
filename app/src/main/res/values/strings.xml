@@ -267,6 +267,7 @@
     <string name="suggest_write">Write it</string>
     <string name="update_title">New version %1$s</string>
     <string name="update_keep">Your downloads and files stay as they are.</string>
+    <string name="update_fixed">Problems fixed. Update now, your downloads stay.</string>
     <string name="update_now">Update</string>
     <string name="update_failed">Could not download the update</string>
     <string name="updated">Updated to %1$s. Your downloads are as they were.</string>

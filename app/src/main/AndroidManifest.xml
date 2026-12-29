@@ -82,6 +82,16 @@
                 <data android:scheme="https" />
                 <data android:mimeType="*/*" />
             </intent-filter>
+            <!-- زر «تنزيل» في البوت والموقع: يفتح دلو على الرابط نفسه بلا صفحة بينهما. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="dalw.khaledidrees.com"
+                    android:path="/open/"
+                    android:scheme="https" />
+            </intent-filter>
             <!-- الضغط على رابط magnet في أي تطبيق. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
