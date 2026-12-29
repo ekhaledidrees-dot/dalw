@@ -1,15 +1,15 @@
 {
- "code": 11,
- "name": "1.5.3",
- "notes": "ثريدز بلصق الرابط: فيديو وصوت وصور. وفحص داخل التطبيق أن نسختك رسمية.",
+ "code": 12,
+ "name": "1.5.4",
+ "notes": "ثريدز بلصق الرابط، واختيار اللغة: عربي أو English.",
  "files": {
   "arm64-v8a": {
-   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.3.apk",
-   "sha256": "63a340830c1dbf6b945a6e311230da8fcbbea9903074ce027f5073f9ca3ae21d"
+   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.4.apk",
+   "sha256": "abefb068ffb69cb4af3c4d0ad64a57b456fd2458e06223689b788343e4ce2dad"
   },
   "armeabi-v7a": {
-   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.3-old-phones.apk",
-   "sha256": "97538bd1ea02275d74ce8e03238f83b9a74f8e42f5670db60a6dab4574b17d73"
+   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.4-old-phones.apk",
+   "sha256": "cca27b66eb8f015101819d4a1ecff4e9d4b29aa0a6036e4e536cd1f2aa6bebfa"
   }
  }
 }
