@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- الإعدادات فقط: السجل يشير إلى ملفات غير موجودة على هاتف آخر، وجلسات المواقع لا تغادر الجهاز. -->
+<full-backup-content>
+    <include domain="sharedpref" path="settings.xml" />
+</full-backup-content>

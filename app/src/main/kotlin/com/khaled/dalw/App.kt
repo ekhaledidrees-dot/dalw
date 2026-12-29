@@ -1,0 +1,176 @@
+package com.khaled.dalw
+
+import android.app.AlarmManager
+import android.app.Application
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import androidx.core.content.getSystemService
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.crossfade
+import coil3.video.VideoFrameDecoder
+import com.khaled.dalw.core.SpeedLimit
+import com.khaled.dalw.core.State
+import com.khaled.dalw.data.Analyzer
+import com.khaled.dalw.data.Cookies
+import com.khaled.dalw.data.Downloads
+import com.khaled.dalw.data.Engine
+import com.khaled.dalw.data.ItemDb
+import com.khaled.dalw.data.Net
+import com.khaled.dalw.data.Prefs
+import com.khaled.dalw.data.Route4
+import com.khaled.dalw.data.Runner
+import com.khaled.dalw.data.Storage
+import com.khaled.dalw.data.Tally
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
+import java.net.Inet4Address
+import okhttp3.Dns
+import okhttp3.OkHttpClient
+
+val Context.dalw: App get() = applicationContext as App
+
+class App : Application(), SingletonImageLoader.Factory {
+    /**
+     * ظهرت أول شاشة. أندرويد يُسقط التطبيق إن تأخرت الخدمة بعد طلبها، والخيط الرئيسي في أول
+     * التشغيل مشغول ببناء الشاشة، فلا نطلبها قبل ذلك.
+     */
+    @Volatile private var shown = false
+
+    fun onShown() {
+        shown = true
+        cookies.forgetAccounts(this)
+        downloads.poke()
+        scope.launch { tally.send() }
+    }
+
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    lateinit var prefs: Prefs private set
+    lateinit var cookies: Cookies private set
+    lateinit var http: OkHttpClient private set
+    lateinit var engine: Engine private set
+    lateinit var analyzer: Analyzer private set
+    lateinit var storage: Storage private set
+    lateinit var downloads: Downloads private set
+    lateinit var tally: Tally private set
+    val route = Route4()
+
+    /** ملفات وصلت إلى الهاتف من خارج الطابور (حالات واتساب). */
+    fun saved(paths: List<String>) {
+        tally.record(paths)
+        scope.launch { tally.send() }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        prefs = Prefs(this)
+        cookies = Cookies()
+        http = OkHttpClient.Builder()
+            .dispatcher(Dispatcher().apply { maxRequests = 128; maxRequestsPerHost = 64 })
+            .connectionPool(ConnectionPool(32, 1, TimeUnit.MINUTES))
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .cookieJar(cookies.jar)
+            // روابط يوتيوب مربوطة بعنوان من طلبها، فالتنزيل يتبع ما اختاره المحرك.
+            .dns { host -> Dns.SYSTEM.lookup(host).let { all -> if (route.forced == true) all.filterIsInstance<Inet4Address>().ifEmpty { all } else all } }
+            .build()
+        engine = Engine(this, http, scope, route)
+        analyzer = Analyzer(engine, http, ::onVpn, java.io.File(filesDir, "torrents"))
+        storage = Storage(this)
+        val limit = SpeedLimit()
+        val runner = { Runner(this, engine, analyzer, http, storage, prefs, limit) }
+        downloads = Downloads(ItemDb(this), prefs, runner, storage, limit, scope, { if (shown) DownloadService.start(this) }, ::wakeIn)
+        tally = Tally(this, http)
+        // المهام المحلية (قص وتقسيم وضغط) ليست تنزيلات فلا تُعدّ. البدء فوري كي لا يفوتنا أول اكتمال.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            downloads.done.collect { if (it.state == State.DONE && !it.local) saved(it.files) }
+        }
+        downloads.start()
+        watchNetwork()
+        scope.launch { refreshEngine() }
+    }
+
+    private fun wakeIn(minutes: Long) {
+        val tap = PendingIntent.getBroadcast(this, 0, Intent(this, WakeReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        getSystemService<AlarmManager>()?.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + minutes * 60_000, tap)
+    }
+
+    /** المواقع تتغير كل أسبوع تقريبًا، ومحرك قديم يعني روابط لا تعمل. التحديث صامت وعلى الواي فاي فقط. */
+    private suspend fun refreshEngine() {
+        delay(20_000)
+        val day = 24 * 3600_000L
+        if (System.currentTimeMillis() - prefs.now.engineCheck < 2 * day || network() != Net.FREE) return
+        if (downloads.live.value.isNotEmpty()) return
+        runCatching { engine.update() }.onSuccess { prefs.update { it.copy(engineCheck = System.currentTimeMillis()) } }
+    }
+
+    private fun network(): Net {
+        val manager = getSystemService<ConnectivityManager>() ?: return Net.FREE
+        val caps = manager.getNetworkCapabilities(manager.activeNetwork) ?: return Net.NONE
+        return kind(caps)
+    }
+
+    private fun kind(caps: NetworkCapabilities): Net = when {
+        !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) -> Net.NONE
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) -> Net.FREE
+        // تطبيقات VPN كثيرة تعلن نفسها «محدودة» ولو فوق الواي فاي.
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && freeWifi() -> Net.FREE
+        else -> Net.METERED
+    }
+
+    @Suppress("DEPRECATION")
+    private fun freeWifi(): Boolean {
+        val manager = getSystemService<ConnectivityManager>() ?: return false
+        return manager.allNetworks.mapNotNull(manager::getNetworkCapabilities).any {
+            it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        }
+    }
+
+    fun onVpn(): Boolean {
+        val manager = getSystemService<ConnectivityManager>() ?: return false
+        return manager.getNetworkCapabilities(manager.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+    }
+
+    private fun watchNetwork() {
+        val manager = getSystemService<ConnectivityManager>() ?: return downloads.network(Net.FREE)
+        downloads.network(network())
+        manager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                route.reset()
+                analyzer.networkChanged()
+                // الفحص الآن حتى لا ينتظره أول رابط.
+                scope.launch { route.check() }
+            }
+
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = downloads.network(kind(caps))
+            override fun onLost(network: Network) = downloads.network(Net.NONE)
+        })
+    }
+
+    override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
+        .components {
+            add(OkHttpNetworkFetcherFactory(callFactory = { http }))
+            add(VideoFrameDecoder.Factory())
+        }
+        .crossfade(true)
+        .build()
+}
+
+/** بداية ساعات التنزيل أو نهايتها. */
+class WakeReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = context.dalw.downloads.poke()
+}

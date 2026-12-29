@@ -1,0 +1,436 @@
+package com.khaled.dalw.core
+
+import java.io.IOException
+import java.net.URI
+import java.net.URLDecoder
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.put
+import okhttp3.ConnectionPool
+import okhttp3.CookieJar
+import okhttp3.FormBody
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+
+/*
+ * حسابات وقنوات ومنشورات لا تعطيها المحركات بلا تسجيل دخول، فنقرأ صفحاتها العامة.
+ * هذه صفحات داخلية تتغير، وكل موقع معزول هنا ليسهل إصلاحه.
+ */
+
+class Attachment(val url: String, val video: Boolean, val preview: String? = null)
+
+/** منشور في قائمة. [media] فارغة حين لا تُعرف إلا بفتح المنشور وحده. */
+class Post(val url: String, val title: String, val thumb: String?, val media: List<Attachment> = emptyList())
+
+sealed interface Profile {
+    val name: String
+
+    data class Instagram(override val name: String) : Profile
+    data class X(override val name: String) : Profile
+
+    /** قناة، أو رسالة واحدة منها حين [message] أكبر من صفر. */
+    data class Telegram(override val name: String, val message: Long = 0) : Profile
+}
+
+private val NOT_INSTAGRAM = setOf("p", "reel", "reels", "stories", "explore", "accounts", "tv", "direct", "share", "about", "legal")
+private val NOT_X = setOf("home", "search", "explore", "i", "hashtag", "settings", "messages", "notifications", "intent", "share", "login", "signup", "compose", "tos", "privacy")
+
+private fun parts(url: String): Pair<String, List<String>>? {
+    val u = runCatching { URI(url.trim()) }.getOrNull() ?: return null
+    val host = u.host?.lowercase()?.removePrefix("www.")?.removePrefix("mobile.")?.removePrefix("m.") ?: return null
+    return host to (u.path ?: "").split('/').filter { it.isNotEmpty() }
+}
+
+fun profileOf(url: String): Profile? {
+    val (host, path) = parts(url) ?: return null
+    val first = path.firstOrNull() ?: return null
+    return when (host) {
+        "instagram.com" -> Profile.Instagram(first).takeIf {
+            first.lowercase() !in NOT_INSTAGRAM && first.matches(Regex("[A-Za-z0-9._]{1,30}")) && (path.size == 1 || path.size == 2 && path[1] == "reels")
+        }
+        "x.com", "twitter.com" -> Profile.X(first).takeIf {
+            first.lowercase() !in NOT_X && first.matches(Regex("[A-Za-z0-9_]{1,15}")) && (path.size == 1 || path.size == 2 && path[1] == "media")
+        }
+        "t.me", "telegram.me" -> {
+            val rest = if (first == "s") path.drop(1) else path
+            val name = rest.firstOrNull()?.takeIf { it.matches(Regex("[A-Za-z][A-Za-z0-9_]{3,31}")) && it != "joinchat" }
+            when {
+                name == null || rest.size > 2 -> null
+                rest.size == 1 -> Profile.Telegram(name)
+                else -> rest[1].toLongOrNull()?.let { Profile.Telegram(name, it) }
+            }
+        }
+        else -> null
+    }
+}
+
+/** رابط قناة يوتيوب العارية يعطي تبويباتها لا فيديوهاتها. */
+fun channelVideos(url: String): String {
+    val (host, path) = parts(url) ?: return url
+    if (host != "youtube.com" || path.isEmpty()) return url
+    val bare = path.size == 1 && path[0].startsWith("@") || path.size == 2 && path[0] in setOf("channel", "c", "user")
+    return if (bare) url.substringBefore('?').trimEnd('/') + "/videos" else url
+}
+
+/** منشور فيسبوك قد يحمل عدة صور. */
+fun isFacebookPost(url: String): Boolean {
+    val (host, path) = parts(url) ?: return false
+    if (host != "facebook.com") return false
+    return "posts" in path || path.firstOrNull() in setOf("permalink.php", "story.php", "photo", "photo.php") ||
+        path.take(2) == listOf("share", "p") || path.take(2) == listOf("media", "set") || "set=pcb." in url
+}
+
+// ---------- قراءة JSON داخل الصفحات ----------
+
+private val socialJson = Json { isLenient = true; ignoreUnknownKeys = true }
+
+private fun parse(text: String): JsonElement? = runCatching { socialJson.parseToJsonElement(text) }.getOrNull()
+
+private operator fun JsonElement?.get(key: String): JsonElement? = (this as? JsonObject)?.get(key)
+private val JsonElement?.text: String? get() = (this as? JsonPrimitive)?.contentOrNull
+private val JsonElement?.items: List<JsonElement> get() = (this as? JsonArray) ?: emptyList()
+
+private fun JsonElement.objects(): Sequence<JsonObject> = sequence {
+    val pending = ArrayDeque<JsonElement>()
+    pending.add(this@objects)
+    while (pending.isNotEmpty()) {
+        when (val e = pending.removeFirst()) {
+            is JsonObject -> {
+                yield(e)
+                pending.addAll(0, e.values.filter { it !is JsonPrimitive })
+            }
+            is JsonArray -> pending.addAll(0, e.filter { it !is JsonPrimitive })
+            else -> Unit
+        }
+    }
+}
+
+/** كتل `<script type="application/json">`. بحث نصي: التعبيرات النمطية تفيض على صفحات بهذا الحجم. */
+internal fun jsonBlocks(html: String, marker: String): Sequence<JsonElement> = sequence {
+    var at = 0
+    while (true) {
+        val tag = html.indexOf("<script type=\"application/json\"", at)
+        if (tag < 0) return@sequence
+        val start = html.indexOf('>', tag) + 1
+        val end = html.indexOf("</script>", start)
+        if (start <= 0 || end < 0) return@sequence
+        at = end
+        val body = html.substring(start, end)
+        if (marker in body) parse(body)?.let { yield(it) }
+    }
+}
+
+private fun headline(text: String?, fallback: String) =
+    text?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }?.take(80) ?: fallback
+
+// ---------- إنستغرام ----------
+
+private fun instagramMedia(o: JsonElement): Attachment? {
+    val image = o["image_versions2"]["candidates"].items.firstOrNull()["url"].text ?: o["display_uri"].text
+    val video = o["video_versions"].items.firstOrNull()["url"].text
+    return when {
+        video != null -> Attachment(video, true, image)
+        image != null -> Attachment(image, false, o["display_uri"].text ?: image)
+        else -> null
+    }
+}
+
+/** صفحة المنشور العامة: كل صوره وفيديوهاته بدقتها الكاملة. */
+fun parseInstagramPost(html: String, code: String): Post? {
+    val post = jsonBlocks(html, "xig_polaris_media").flatMap { it.objects() }
+        .mapNotNull { it["xig_polaris_media"]["if_not_gated_logged_out"] as? JsonObject }
+        .firstOrNull() ?: return null
+    val media = post["carousel_media"].items.ifEmpty { listOf(post) }.mapNotNull(::instagramMedia)
+    if (media.isEmpty()) return null
+    val title = headline(post["caption"]["text"].text, "instagram $code")
+    return Post("https://www.instagram.com/p/$code/", title, post["display_uri"].text ?: media[0].preview, media)
+}
+
+private class Timeline(val posts: List<Post>, val next: String?, val userId: String?)
+
+private fun timeline(holder: JsonObject): Timeline {
+    val line = holder["polaris_ordered_timeline_connection"]
+    val posts = line["edges"].items.mapNotNull { edge ->
+        val node = edge["node"]
+        val code = node["code"].text ?: return@mapNotNull null
+        Post("https://www.instagram.com/p/$code/", headline(node["caption"]["text"].text, code), node["display_uri"].text)
+    }
+    val page = line["page_info"]
+    val next = page["end_cursor"].text?.takeIf { (page["has_next_page"] as? JsonPrimitive)?.booleanOrNull == true }
+    return Timeline(posts, next, holder["id"].text)
+}
+
+// ---------- إكس ----------
+
+fun parseFxTwitter(json: String): Pair<List<Post>, String?> {
+    val root = parse(json) ?: return emptyList<Post>() to null
+    val posts = root["results"].items.mapNotNull { t ->
+        val photos = t["media"]["photos"].items.mapNotNull { p -> p["url"].text?.let { Attachment(it, false, it.substringBefore('?') + "?name=small") } }
+        val videos = t["media"]["videos"].items.mapNotNull { v -> v["url"].text?.let { Attachment(it, true, v["thumbnail_url"].text) } }
+        val media = photos + videos
+        val url = t["url"].text
+        if (media.isEmpty() || url == null) null else Post(url, headline(t["text"].text, url.substringAfterLast('/')), media[0].preview, media)
+    }
+    return posts to root["cursor"]["bottom"].text
+}
+
+/** صفحة التضمين الرسمية: نحو عشرين منشورًا فقط. */
+fun parseSyndication(html: String): List<Post> {
+    val tag = html.indexOf("id=\"__NEXT_DATA__\"")
+    if (tag < 0) return emptyList()
+    val start = html.indexOf('>', tag) + 1
+    val data = parse(html.substring(start, html.indexOf("</script>", start).coerceAtLeast(start))) ?: return emptyList()
+    return data["props"]["pageProps"]["timeline"]["entries"].items.mapNotNull { e ->
+        val tweet = e["content"]["tweet"]
+        val path = tweet["permalink"].text ?: return@mapNotNull null
+        val media = tweet["extended_entities"]["media"].items.mapNotNull { m ->
+            val image = m["media_url_https"].text
+            val video = m["video_info"]["variants"].items.filter { it["content_type"].text == "video/mp4" }
+                .maxByOrNull { (it["bitrate"] as? JsonPrimitive)?.intOrNull ?: 0 }["url"].text
+            when {
+                video != null -> Attachment(video, true, image)
+                image != null -> Attachment("$image?name=orig", false, "$image?name=small")
+                else -> null
+            }
+        }
+        if (media.isEmpty()) null else Post("https://x.com$path", headline(tweet["full_text"].text ?: tweet["text"].text, path.substringAfterLast('/')), media[0].preview, media)
+    }
+}
+
+// ---------- تلغرام ----------
+
+private val BACKGROUND = Regex("background-image:url\\('([^']+)'\\)")
+
+private fun unescape(s: String) = s.replace("&amp;", "&").replace("&#39;", "'").replace("&#33;", "!").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">")
+
+/** صفحة المعاينة العامة للقناة. تعيد المنشورات من الأحدث، ورقم الصفحة الأقدم. */
+fun parseTelegram(html: String): Pair<List<Post>, Long?> {
+    val blocks = html.split("tgme_widget_message_wrap").drop(1)
+    val posts = blocks.mapNotNull { block ->
+        val id = Regex("data-post=\"([^\"]+)\"").find(block)?.groupValues?.get(1) ?: return@mapNotNull null
+        fun styled(cls: String): List<String> = block.split("<").filter { cls in it }.mapNotNull { BACKGROUND.find(it)?.groupValues?.get(1) }
+        val photos = styled("tgme_widget_message_photo_wrap").map { Attachment(it, false, it) }
+        val covers = styled("tgme_widget_message_video_thumb")
+        val videos = Regex("<video[^>]*\\ssrc=\"([^\"]+)\"").findAll(block).map { unescape(it.groupValues[1]) }.distinct()
+            .mapIndexed { i, v -> Attachment(v, true, covers.getOrNull(i)) }.toList()
+        val media = photos + videos
+        if (media.isEmpty()) return@mapNotNull null
+        val words = Regex("tgme_widget_message_text[^>]*>(.*?)</div>", RegexOption.DOT_MATCHES_ALL).find(block)?.groupValues?.get(1)
+            ?.replace("<br/>", "\n")?.replace(Regex("<[^>]+>"), "")
+        Post("https://t.me/$id", headline(words?.let(::unescape), id.replace('/', ' ')), media[0].preview, media)
+    }
+    val older = Regex("data-before=\"(\\d+)\"").find(html)?.groupValues?.get(1)?.toLongOrNull()
+    return posts.asReversed() to older
+}
+
+// ---------- فيسبوك ----------
+
+fun facebookSetId(url: String): String? {
+    val text = runCatching { URLDecoder.decode(url, "UTF-8") }.getOrDefault(url)
+    return listOf("set=pcb\\.(\\d+)", "/posts/(\\d+)", "story_fbid=(\\d+)", "/permalink/(\\d+)").firstNotNullOfOrNull { Regex(it).find(text)?.groupValues?.get(1) }
+}
+
+/** صور الألبوم: رقم كل صورة ورابطها بحجم العرض. */
+fun parseFacebookSet(html: String): List<Pair<String, String>> =
+    jsonBlocks(html, "\"album\"").flatMap { it.objects() }
+        .flatMap { it["album"]["media"]["edges"].items.asSequence() }
+        .mapNotNull { e -> (e["node"]["id"].text ?: return@mapNotNull null) to (e["node"]["image"]["uri"].text ?: return@mapNotNull null) }
+        .distinctBy { it.first }.toList()
+
+fun parseFacebookPhoto(html: String, id: String): String? =
+    jsonBlocks(html, id).flatMap { it.objects() }
+        .filter { it["id"].text == id }
+        .mapNotNull { o -> listOf("image", "viewer_image", "photo_image").mapNotNull { k -> (o[k] as? JsonObject)?.takeIf { it["uri"].text != null } }.firstOrNull() }
+        .maxByOrNull { (it["width"] as? JsonPrimitive)?.intOrNull ?: 0 }["uri"].text
+
+// ---------- الشبكة ----------
+
+private const val DESKTOP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36"
+
+/** زائر جديد بكعكات مؤقتة لا تُحفظ. موقع واحد لكل زائر، فلا حاجة إلى مطابقة النطاقات. */
+private class Visitor : Interceptor {
+    private val held = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = if (held.isEmpty()) chain.request() else chain.request().newBuilder().header("Cookie", held.entries.joinToString("; ") { "${it.key}=${it.value}" }).build()
+        val response = chain.proceed(request)
+        response.headers("Set-Cookie").forEach { line ->
+            val pair = line.substringBefore(';')
+            val name = pair.substringBefore('=', "").trim()
+            if (name.isNotEmpty()) held[name] = pair.substringAfter('=').trim()
+        }
+        return response
+    }
+
+    operator fun get(name: String) = held[name]
+}
+
+class Social(private val http: OkHttpClient) {
+    private class Reply(val code: Int, val url: String, val body: String)
+
+    private fun OkHttpClient.read(request: Request): Reply = newCall(request).execute().use { Reply(it.code, it.request.url.toString(), it.body.string()) }
+
+    /** ترويسات متصفح يفتح صفحة: بدونها تُعاد صفحة الدخول. */
+    private fun browse(url: String) = Request.Builder().url(url)
+        .header("User-Agent", DESKTOP)
+        .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+        .header("Accept-Language", "en-US,en;q=0.9")
+        .header("Sec-Fetch-Mode", "navigate").header("Sec-Fetch-Dest", "document").header("Sec-Fetch-Site", "none").header("Sec-Fetch-User", "?1")
+        .build()
+
+    /** المواقع تحوّل بعض الزوار إلى صفحة الدخول وتقبل غيرهم، فنعيد بزائر جديد. */
+    private suspend fun <T> visit(url: String, tries: Int, read: (html: String, OkHttpClient, Visitor) -> T?): T? {
+        repeat(tries) { attempt ->
+            if (attempt > 0) delay(800)
+            val visitor = Visitor()
+            // اتصال جديد لكل محاولة: الرفض يلازم الاتصال المفتوح.
+            val client = http.newBuilder().cookieJar(CookieJar.NO_COOKIES).addNetworkInterceptor(visitor).apply { if (attempt > 0) connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS)) }.build()
+            val r = client.read(browse(url))
+            if (r.code == 404) return null
+            if (r.code == 200 && "/login" !in r.url && "/accounts/login" !in r.url) read(r.body, client, visitor)?.let { return it }
+        }
+        return null
+    }
+
+    suspend fun instagramPost(code: String, tries: Int = 5): Post? = withContext(Dispatchers.IO) {
+        visit("https://www.instagram.com/p/$code/", tries) { html, _, _ -> parseInstagramPost(html, code) }
+    }
+
+    suspend fun instagramProfile(user: String, limit: Int): List<Post>? = withContext(Dispatchers.IO) {
+        val page = "https://www.instagram.com/$user/"
+        val (first, html, session) = visit(page, 8) { html, client, visitor ->
+            jsonBlocks(html, "polaris_ordered_timeline_connection").flatMap { it.objects() }
+                .firstOrNull { "polaris_ordered_timeline_connection" in it }
+                ?.let { Triple(timeline(it), html, client to visitor) }
+        } ?: return@withContext profileEmbed(user)
+        val (client, visitor) = session
+        val token = Regex("\"LSD\",\\[],\\{[^{}]*\"token\":\"([^\"]+)\"").find(html)?.groupValues?.get(1)
+        val posts = LinkedHashMap<String, Post>()
+        first.posts.forEach { posts[it.url] = it }
+        var next = first.next
+        var turns = 0
+        // فشل صفحة تالية لا يضيّع ما وصل.
+        while (next != null && token != null && first.userId != null && posts.size < limit && turns++ < 20) {
+            val variables = buildJsonObject {
+                put("id", first.userId)
+                put("after", next)
+                put("first", 12)
+                put("__relay_internal__pv__PolarisSEOIsCrawlerrelayprovider", false)
+            }
+            val form = FormBody.Builder().add("doc_id", "28904005159232689").add("variables", variables.toString()).add("lsd", token).add("server_timestamps", "true").build()
+            val request = Request.Builder().url("https://www.instagram.com/api/graphql").post(form)
+                .header("User-Agent", DESKTOP).header("x-ig-app-id", "936619743392459").header("x-fb-lsd", token)
+                .header("x-csrftoken", visitor["csrftoken"] ?: "").header("Referer", page).header("Accept", "*/*")
+                .header("Sec-Fetch-Dest", "empty").header("Sec-Fetch-Mode", "cors").header("Sec-Fetch-Site", "same-origin")
+                .build()
+            val reply = try {
+                client.read(request)
+            } catch (_: IOException) {
+                break
+            }
+            val node = parse(reply.body.removePrefix("for (;;);"))["data"]["node"] as? JsonObject ?: break
+            val more = timeline(node)
+            val before = posts.size
+            more.posts.forEach { posts[it.url] = it }
+            next = more.next.takeIf { posts.size > before }
+        }
+        posts.values.take(limit)
+    }
+
+    private fun profileEmbed(user: String): List<Post>? {
+        val r = http.read(Request.Builder().url("https://www.instagram.com/$user/embed/").header("User-Agent", "Mozilla/5.0").build())
+        return parseInstagramProfileEmbed(r.body).ifEmpty { null }
+    }
+
+    /** خدمة FxTwitter الوسيطة: ترى اسم الحساب المطلوب وحده. حين تتعطل نكتفي بصفحة التضمين الرسمية. */
+    suspend fun xProfile(user: String, limit: Int): Pair<List<Post>, Boolean> = withContext(Dispatchers.IO) {
+        val posts = LinkedHashMap<String, Post>()
+        var cursor: String? = null
+        var pages = 0
+        while (posts.size < limit && pages++ < 6) {
+            val url = "https://api.fxtwitter.com/2/profile/$user/media?count=100" + (cursor?.let { "&cursor=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: "")
+            var found: Pair<List<Post>, String?>? = null
+            for (attempt in 0 until 4) {
+                if (attempt > 0) delay(1000L * attempt)
+                val r = try {
+                    http.read(Request.Builder().url(url).header("User-Agent", "Dalw/1 (+android download manager)").build())
+                } catch (_: IOException) {
+                    continue
+                }
+                if (r.code == 200) {
+                    found = parseFxTwitter(r.body)
+                    break
+                }
+            }
+            val (more, next) = found ?: break
+            val before = posts.size
+            more.forEach { posts[it.url] = it }
+            if (posts.size == before) break
+            cursor = next ?: break
+        }
+        if (posts.isNotEmpty()) return@withContext posts.values.take(limit) to true
+        val r = http.read(browse("https://syndication.twitter.com/srv/timeline-profile/screen-name/$user"))
+        parseSyndication(r.body).take(limit) to false
+    }
+
+    suspend fun telegram(channel: String, limit: Int, message: Long = 0): List<Post> = withContext(Dispatchers.IO) {
+        val posts = LinkedHashMap<String, Post>()
+        var before: Long? = if (message > 0) message + 1 else null
+        var pages = 0
+        while (posts.size < limit && pages++ < 15) {
+            val r = http.read(browse("https://t.me/s/$channel" + (before?.let { "?before=$it" } ?: "")))
+            val (more, older) = parseTelegram(r.body)
+            more.forEach { posts[it.url] = it }
+            if (message > 0) break
+            before = older?.takeIf { before == null || it < before!! } ?: break
+        }
+        val all = posts.values.toList()
+        if (message > 0) all.filter { it.url.substringAfterLast('/') == "$message" } else all.take(limit)
+    }
+
+    /** صور منشور متعدد الصور بدقتها الكاملة، أو null حين لا يكون ألبومًا. */
+    suspend fun facebookPhotos(url: String): List<Attachment>? = withContext(Dispatchers.IO) {
+        val id = facebookSetId(url)
+            ?: visit(url, 3) { html, _, _ -> (Regex("\"mediaset_token\":\"pcb\\.(\\d+)").find(html) ?: Regex("pcb\\.(\\d+)").find(html))?.groupValues?.get(1) }
+            ?: return@withContext null
+        val set = visit("https://www.facebook.com/media/set/?set=pcb.$id", 4) { html, _, _ -> parseFacebookSet(html).ifEmpty { null } }
+            ?: return@withContext null
+        // رابط صورة بعينها: المجموعة التي لا تحويها ليست ألبومها.
+        val asked = Regex("fbid=(\\d+)").find(url)?.groupValues?.get(1)
+        if (asked != null && "set=pcb." !in url && set.none { it.first == asked }) return@withContext null
+        val gate = Semaphore(4)
+        coroutineScope {
+            set.map { (photo, small) ->
+                async {
+                    gate.withPermit {
+                        // تعذّر الحجم الكامل لصورة لا يسقطها: نأخذ حجم العرض.
+                        val full = try {
+                            visit("https://www.facebook.com/facebook/photos/$photo", 2) { html, _, _ -> parseFacebookPhoto(html, photo) }
+                        } catch (_: IOException) {
+                            null
+                        }
+                        Attachment(full ?: small, false, small)
+                    }
+                }
+            }.awaitAll()
+        }
+    }
+}
