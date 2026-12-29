@@ -1,15 +1,15 @@
 {
- "code": 10,
- "name": "1.5.2",
- "notes": "تنزيل مقاطع سبوتلايت من سناب شات، وتحسينات في الواجهة.",
+ "code": 11,
+ "name": "1.5.3",
+ "notes": "ثريدز بلصق الرابط: فيديو وصوت وصور. وفحص داخل التطبيق أن نسختك رسمية.",
  "files": {
   "arm64-v8a": {
-   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.2.apk",
-   "sha256": "69e4342b6197da73b135ed8c8c16fb49115c85754925a4f1b3a510ee45410cc3"
+   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.3.apk",
+   "sha256": "63a340830c1dbf6b945a6e311230da8fcbbea9903074ce027f5073f9ca3ae21d"
   },
   "armeabi-v7a": {
-   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.2-old-phones.apk",
-   "sha256": "63c8f6ecbb230fd5bc03f1219fc9af6953652fbd1192a0f158c10745b9a2d17e"
+   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.3-old-phones.apk",
+   "sha256": "97538bd1ea02275d74ce8e03238f83b9a74f8e42f5670db60a6dab4574b17d73"
   }
  }
 }
