@@ -4,7 +4,11 @@
 
 ## التنزيل
 
-ملف APK الجاهز مع بصمته في موقع التطبيق: https://dalw.khaledidrees.com/download/
+- الهواتف الحديثة: [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.4.0.apk)
+- الهواتف القديمة (32 بت): [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.4.0-old-phones.apk)
+- موقع التطبيق: https://dalw.khaledidrees.com/
+
+بصمة SHA-256 للملفين في [فرع الملفات](https://github.com/ekhaledidrees-dot/dalw/tree/apk).
 
 صاحب التطبيق: [خالد إدريس](https://khaledidrees.com/).
 
