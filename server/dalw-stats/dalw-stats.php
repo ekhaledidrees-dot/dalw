@@ -163,8 +163,9 @@ function dalw_page() {
         'صور' => $sum['images'],
         'أصوات' => $sum['audios'],
         'ملفات أخرى' => $sum['files'],
-        'الحجم (غيغابايت)' => round($sum['mb'] / 1024),
-        'المدة (ساعة)' => round($sum['minutes'] / 60),
+        // الأرقام الصغيرة تظهر كما هي، ولا تُقرَّب إلى الصفر.
+        $sum['mb'] < 1024 ? 'الحجم (ميغابايت)' : 'الحجم (غيغابايت)' => $sum['mb'] < 1024 ? $sum['mb'] : round($sum['mb'] / 1024),
+        $sum['minutes'] < 60 ? 'المدة (دقيقة)' : 'المدة (ساعة)' => $sum['minutes'] < 60 ? $sum['minutes'] : round($sum['minutes'] / 60),
     );
     echo '<div class="wrap" dir="rtl"><h1>عدّادات دلو</h1><div style="display:flex;flex-wrap:wrap;gap:12px;margin:16px 0">';
     foreach ($cards as $label => $value) {
