@@ -280,4 +280,6 @@
     <string name="not_official">This is not the official version of Dalw</string>
     <string name="get_official">Get the official version</string>
     <string name="trimmed">%1$s - trimmed</string>
+    <string name="language">Language · اللغة</string>
+    <string name="language_phone">Phone language</string>
 </resources>

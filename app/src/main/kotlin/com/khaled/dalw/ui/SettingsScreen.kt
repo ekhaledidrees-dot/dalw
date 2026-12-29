@@ -61,6 +61,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.toClipEntry
 import com.khaled.dalw.dalw
+import com.khaled.dalw.data.Tongue
 import java.io.IOException
 import kotlinx.coroutines.launch
 
@@ -112,6 +113,11 @@ fun SettingsScreen(
             }
 
             Head(stringResource(R.string.section_app))
+            // كل لغة باسمها، ليجدها من لا يقرأ الأخرى.
+            val tongues = mapOf("" to stringResource(R.string.language_phone), "ar" to "العربية", "en" to "English")
+            Pick(stringResource(R.string.language), tongues.keys.toList(), Tongue.of(context).takeIf { it in tongues } ?: "", tongues::getValue) { v ->
+                if (Tongue.set(context, v)) (context as? android.app.Activity)?.recreate()
+            }
             val looks = mapOf(Look.SYSTEM to stringResource(R.string.theme_system), Look.LIGHT to stringResource(R.string.theme_light), Look.DARK to stringResource(R.string.theme_dark))
             Pick(stringResource(R.string.theme), Look.entries, s.look, looks::getValue) { v -> onChange { it.copy(look = v) } }
             val note = when (status) {

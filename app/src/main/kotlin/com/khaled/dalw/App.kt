@@ -32,6 +32,7 @@ import com.khaled.dalw.data.Route4
 import com.khaled.dalw.data.Runner
 import com.khaled.dalw.data.Storage
 import com.khaled.dalw.data.Tally
+import com.khaled.dalw.data.Tongue
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -80,6 +81,8 @@ class App : Application(), SingletonImageLoader.Factory {
         tally.record(paths)
         scope.launch { tally.send() }
     }
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Tongue.wrap(base))
 
     override fun onCreate() {
         super.onCreate()

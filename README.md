@@ -6,8 +6,8 @@
 
 ## التنزيل
 
-- الهواتف الحديثة: [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.3.apk)
-- الهواتف القديمة (32 بت): [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.3-old-phones.apk)
+- الهواتف الحديثة: [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.4.apk)
+- الهواتف القديمة (32 بت): [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.4-old-phones.apk)
 - موقع التطبيق: https://dalw.khaledidrees.com/
 
 النسخة الإنجليزية من الموقع: https://dalw.khaledidrees.com/en/
@@ -17,6 +17,7 @@
 ## ماذا يفعل
 
 - **المنصات:** يوتيوب وإنستغرام وتيك توك وفيسبوك وإكس وثريدز وسناب شات (سبوتلايت) وبنترست وتلغرام وغيرها.
+- **اللغة:** عربية وإنجليزية، وتُختار من الإعدادات.
 - **من أي مكان:** لصق رابط، أو مشاركة من التطبيق نفسه، أو من المتصفح الداخلي.
 - **الصيغ:** كل دقة متاحة مع حجمها، وصوت MP3 بمعدل 192 أو 320، والصوت الأصلي بلا تحويل، والترجمة داخل الفيديو.
 - **الصور:** منشورات وألبومات كاملة، مع اختيار ما تريد منها.

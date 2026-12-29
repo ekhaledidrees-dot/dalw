@@ -280,4 +280,6 @@
     <string name="not_official">هذه ليست النسخة الرسمية من دلو</string>
     <string name="get_official">تنزيل النسخة الرسمية</string>
     <string name="trimmed">%1$s - قص</string>
+    <string name="language">اللغة · Language</string>
+    <string name="language_phone">لغة الهاتف</string>
 </resources>

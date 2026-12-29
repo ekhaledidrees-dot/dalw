@@ -75,6 +75,7 @@ import com.khaled.dalw.ui.EngineStatus
 import com.khaled.dalw.ui.HomeActions
 import com.khaled.dalw.ui.HomeScreen
 import com.khaled.dalw.ui.NotOfficial
+import com.khaled.dalw.data.Tongue
 import com.khaled.dalw.data.isOfficial
 import com.khaled.dalw.ui.SettingsScreen
 import com.khaled.dalw.ui.open
@@ -139,6 +140,8 @@ class MainActivity : ComponentActivity() {
     private val model: AppModel by viewModels()
     private val browse = mutableStateOf<String?>(null)
     private val copied = MutableStateFlow<String?>(null)
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Tongue.wrap(base))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -395,6 +398,8 @@ class MainActivity : ComponentActivity() {
 /** نافذة الاختيار وحدها فوق إنستغرام أو يوتيوب، ثم يعود المستخدم إلى حيث كان. */
 class ShareActivity : ComponentActivity() {
     private val model: AppModel by viewModels()
+
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(com.khaled.dalw.data.Tongue.wrap(base))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
