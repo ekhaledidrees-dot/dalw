@@ -315,7 +315,7 @@ private fun ItemMenu(item: Item, on: HomeActions, onClose: () -> Unit) {
         TrimDialog(item.files[0], onCut = { from, to -> onClose(); on.trim(item, from, to) }, onClose = onClose)
         return
     }
-    ModalBottomSheet(onClose, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+    ModalBottomSheet(onClose, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp)) {
             Text(
                 item.label, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = leading(),

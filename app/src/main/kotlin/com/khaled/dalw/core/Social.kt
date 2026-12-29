@@ -22,6 +22,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.putJsonArray
 import okhttp3.ConnectionPool
 import okhttp3.CookieJar
 import okhttp3.FormBody
@@ -261,6 +263,54 @@ fun parseFacebookPhoto(html: String, id: String): String? =
         .mapNotNull { o -> listOf("image", "viewer_image", "photo_image").mapNotNull { k -> (o[k] as? JsonObject)?.takeIf { it["uri"].text != null } }.firstOrNull() }
         .maxByOrNull { (it["width"] as? JsonPrimitive)?.intOrNull ?: 0 }["uri"].text
 
+// ---------- سناب شات ----------
+
+private val SPOTLIGHT = Regex("/spotlight/([\\w-]{10,})")
+private val LINKED_DATA = Regex("<script[^>]*application/ld\\+json[^>]*>(.*?)</script>", RegexOption.DOT_MATCHES_ALL)
+
+/** رابط قد يكون مقطع سبوتلايت: صريح، أو مختصر من زر المشاركة. */
+fun isSpotlight(url: String): Boolean {
+    val host = hostOf(url)
+    if (host != "snapchat.com" && !host.endsWith(".snapchat.com")) return false
+    return SPOTLIGHT.containsMatchIn(url) || "snapchat.com/t/" in url
+}
+
+private val PERIOD = Regex("PT(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?")
+
+/**
+ * المقطع العام معلن في بيانات schema.org داخل صفحته، بفيديو وصوت في ملف واحد.
+ * [page] عنوانها بعد التحويل: لا نقبل مقطعًا غير المطلوب.
+ */
+fun parseSpotlight(html: String, page: String, size: (String) -> Long = { 0 }): MediaInfo? {
+    val id = SPOTLIGHT.find(page)?.groupValues?.get(1) ?: return null
+    val video = LINKED_DATA.findAll(html)
+        .mapNotNull { runCatching { lenient.parseToJsonElement(it.groupValues[1]) as? JsonObject }.getOrNull() }
+        .firstOrNull { it["@type"].text == "VideoObject" && id in it["url"].text.orEmpty() } ?: return null
+    val file = video["contentUrl"].text?.takeIf { it.startsWith("https://") } ?: return null
+    val length = PERIOD.matchEntire(video["duration"].text.orEmpty())?.groupValues?.drop(1)?.fold(0) { sum, n -> sum * 60 + (n.toIntOrNull() ?: 0) } ?: 0
+    fun side(name: String) = video[name].text?.filter { it.isDigit() }?.toIntOrNull() ?: 0
+    return MediaInfo(buildJsonObject {
+        put("id", id)
+        put("title", video["name"].text?.ifBlank { null } ?: "snapchat_${id.takeLast(8)}")
+        put("webpage_url", page)
+        put("duration", length)
+        video["thumbnailUrl"].text?.let { put("thumbnail", it) }
+        putJsonArray("formats") {
+            addJsonObject {
+                put("format_id", "snap")
+                put("url", file)
+                put("ext", "mp4")
+                size(file).let { if (it > 0) put("filesize", it) }
+                put("protocol", "https")
+                put("vcodec", "avc1")
+                put("acodec", "mp4a")
+                put("width", side("width").let { if (it > 0) it else 540 })
+                put("height", side("height").let { if (it > 0) it else 960 })
+            }
+        }
+    })
+}
+
 // ---------- الشبكة ----------
 
 private const val DESKTOP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36"
@@ -389,6 +439,18 @@ class Social(private val http: OkHttpClient) {
         if (posts.isNotEmpty()) return@withContext posts.values.take(limit) to true
         val r = http.read(browse("https://syndication.twitter.com/srv/timeline-profile/screen-name/$user"))
         parseSyndication(r.body).take(limit) to false
+    }
+
+    suspend fun spotlight(url: String): MediaInfo? = withContext(Dispatchers.IO) {
+        val r = http.read(Request.Builder().url(url).header("User-Agent", "Dalw/1 (+android download manager)").build())
+        if (r.code != 200) return@withContext null
+        parseSpotlight(r.body, r.url) { file ->
+            try {
+                http.newCall(Request.Builder().url(file).head().build()).execute().use { it.header("Content-Length")?.toLongOrNull() ?: 0 }
+            } catch (_: IOException) {
+                0
+            }
+        }
     }
 
     suspend fun telegram(channel: String, limit: Int, message: Long = 0): List<Post> = withContext(Dispatchers.IO) {

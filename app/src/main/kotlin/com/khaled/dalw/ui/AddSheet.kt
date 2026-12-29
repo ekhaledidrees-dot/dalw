@@ -390,7 +390,7 @@ private fun Tile(p: Pic, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
                 .background(if (on) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.35f)),
             Alignment.Center,
         ) { if (on) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onPrimary) }
-        if (p.kind == Kind.VIDEO && p.preview != null) Icon(painterResource(R.drawable.ic_play), null, Modifier.align(Alignment.Center).size(32.dp), tint = Color.White)
+        if (p.kind == Kind.VIDEO && p.preview != null) Icon(painterResource(R.drawable.ic_play), null, Modifier.align(Alignment.Center).background(Color(0x99000000), androidx.compose.foundation.shape.CircleShape).padding(6.dp).size(28.dp), tint = Color.White)
     }
 }
 
@@ -494,7 +494,7 @@ private fun BundleView(bundle: Bundle, onAdd: (List<Part>) -> Unit) {
                         Text(part.name, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(sizeText(context, part.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (bundle.files.size > 1) Checkbox(on, null)
+                    if (bundle.files.size > 1) Checkbox(on, null, Modifier.padding(12.dp))
                 }
             }
         }

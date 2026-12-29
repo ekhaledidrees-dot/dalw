@@ -106,6 +106,7 @@
     <string name="site_threads">Threads</string>
     <string name="site_pinterest">Pinterest</string>
     <string name="site_reddit">Reddit</string>
+    <string name="site_snapchat">Snapchat</string>
     <string name="hold_storage">Waiting for storage permission</string>
     <string name="trouble_live">This live stream has not ended yet</string>
     <string name="missing">%1$s missing</string>

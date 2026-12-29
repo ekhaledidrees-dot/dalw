@@ -107,6 +107,7 @@ enum class Site(val home: String, val hosts: List<String>) {
     THREADS("https://www.threads.com", listOf("threads.com", "threads.net")),
     PINTEREST("https://www.pinterest.com", listOf("pinterest.com", "pin.it")),
     REDDIT("https://www.reddit.com", listOf("reddit.com", "redd.it")),
+    SNAPCHAT("https://www.snapchat.com/spotlight", listOf("snapchat.com")),
     ;
 
     companion object {

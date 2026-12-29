@@ -187,7 +187,7 @@ fun BrowserScreen(start: String?, onClose: () -> Unit, onDownload: (url: String,
             }
             if (url == null) {
                 LazyVerticalGrid(GridCells.Adaptive(140.dp), contentPadding = PaddingValues(20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(Site.entries) { s ->
+                    items(Site.entries - Site.SNAPCHAT) { s ->
                         Surface({ go(s.home) }, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                             Text(siteText(context, s), Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(20.dp), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                         }

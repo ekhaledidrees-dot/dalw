@@ -55,6 +55,7 @@ fun isolated(text: String) = "\u2068$text\u2069"
 private val SITE_NAMES = mapOf(
     Site.YOUTUBE to R.string.site_youtube, Site.INSTAGRAM to R.string.site_instagram, Site.FACEBOOK to R.string.site_facebook, Site.X to R.string.site_x,
     Site.TIKTOK to R.string.site_tiktok, Site.THREADS to R.string.site_threads, Site.PINTEREST to R.string.site_pinterest, Site.REDDIT to R.string.site_reddit,
+    Site.SNAPCHAT to R.string.site_snapchat,
 )
 
 fun siteText(c: Context, site: Site): String = c.getString(SITE_NAMES.getValue(site))

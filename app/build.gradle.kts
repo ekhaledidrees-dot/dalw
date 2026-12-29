@@ -27,8 +27,8 @@ android {
         minSdk = 26
         // عمدًا 34: ابتداءً من 35 يوقف أندرويد خدمة نقل البيانات بعد 6 ساعات، وتنزيل كبير على شبكة بطيئة يتجاوزها.
         targetSdk = 34
-        versionCode = 9
-        versionName = "1.5.1"
+        versionCode = 10
+        versionName = "1.5.2"
     }
 
     signingConfigs {

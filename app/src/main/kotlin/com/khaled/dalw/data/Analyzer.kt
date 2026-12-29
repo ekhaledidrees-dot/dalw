@@ -35,6 +35,7 @@ import com.khaled.dalw.core.parseInstagramEmbed
 import com.khaled.dalw.core.probe
 import com.khaled.dalw.core.profileOf
 import com.khaled.dalw.core.routeOf
+import com.khaled.dalw.core.isSpotlight
 import com.khaled.dalw.core.scanPage
 import com.khaled.dalw.core.troubleOf
 import java.io.IOException
@@ -279,6 +280,8 @@ class Analyzer(
     }
 
     private suspend fun single(url: String, referer: String?, pick: Int): Extracted {
+        // محرك المواقع لا يقرأ صفحات سناب الجديدة. إن لم نجد المقطع نتركه له.
+        if (isSpotlight(url)) runCatchingIo { social.spotlight(url) }.getOrNull()?.let { return Extracted.One(it) }
         val out = engine.ytdlp(arguments(url, referer, pick, ""))
         return parseExtract(out.out) ?: throw failure(out.err)
     }

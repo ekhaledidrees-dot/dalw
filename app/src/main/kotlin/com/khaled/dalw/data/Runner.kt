@@ -325,7 +325,7 @@ class Runner(
         // نقل الفهرس إلى أول الملف يعيد كتابته كله؛ للملفات الكبيرة ثوانٍ ضائعة والمشغلات المحلية لا تحتاجه.
         val fast = if (ext == "mp4" && parts.sumOf { it.length() } < FASTSTART_UNDER) listOf("-movflags", "+faststart") else emptyList()
         if (sub != null) {
-            val codec = listOf("-map", "${parts.size}:s:0", "-c:s", if (ext == "mp4") "mov_text" else "srt", "-metadata:s:s:0", "language=${if (plan.sub.startsWith("ar")) "ara" else "eng"}", "-disposition:s:0", "default")
+            val codec = listOf("-map", "${parts.size}:s:0", "-c:s", if (ext == "mp4") "mov_text" else "srt", "-metadata:s:s:0", "language=${runCatching { java.util.Locale.forLanguageTag(plan.sub.substringBefore("-orig")).isO3Language }.getOrDefault("").ifEmpty { "und" }}", "-disposition:s:0", "default")
             if (encode(base + listOf("-i", sub.path) + maps + listOf("-c:v", "copy", "-c:a", "copy") + codec + fast + out.path, info.duration, show)) return out
             if (merged) return parts[0]
         }

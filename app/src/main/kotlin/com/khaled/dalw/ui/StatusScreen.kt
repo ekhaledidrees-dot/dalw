@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -150,7 +151,7 @@ fun StatusScreen(onBack: () -> Unit) {
             }
         } else if (list != null) {
             LazyVerticalGrid(
-                GridCells.Adaptive(108.dp), Modifier.fillMaxSize().padding(inner).padding(horizontal = 12.dp),
+                GridCells.Adaptive(100.dp), Modifier.fillMaxSize().padding(inner).padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(list, key = { it.uri }) { s ->
@@ -158,7 +159,7 @@ fun StatusScreen(onBack: () -> Unit) {
                     val label = stringResource(if (done) R.string.done else R.string.download)
                     Box(Modifier.aspectRatio(3f / 4).clickable(enabled = !done && s.uri !in saving, role = Role.Button) { want(s) }.semantics { contentDescription = label }) {
                         Thumb(s.uri.toString(), if (s.video) Kind.VIDEO else Kind.IMAGE, Modifier.matchParentSize())
-                        if (s.video) Icon(painterResource(R.drawable.ic_play), null, Modifier.align(Alignment.Center).size(32.dp), tint = Color.White)
+                        if (s.video) Icon(painterResource(R.drawable.ic_play), null, Modifier.align(Alignment.Center).background(Color(0x99000000), androidx.compose.foundation.shape.CircleShape).padding(6.dp).size(28.dp), tint = Color.White)
                         Badge(Modifier.align(Alignment.BottomEnd).padding(6.dp), done)
                     }
                 }
