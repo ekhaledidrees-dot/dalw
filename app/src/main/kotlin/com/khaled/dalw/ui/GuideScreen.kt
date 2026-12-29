@@ -48,13 +48,14 @@ import com.khaled.dalw.R
 import kotlinx.coroutines.launch
 
 private const val OWNER_CARD = 1
+private const val SUPPORT_CARD = 4
 
 /** أيقونة كل بطاقة، بترتيب العناوين في الموارد. */
 private val ICONS = listOf(
-    R.drawable.ic_download, R.drawable.ic_check, R.drawable.ic_globe, R.drawable.ic_heart, R.drawable.ic_paste, R.drawable.ic_share, R.drawable.ic_copy, R.drawable.ic_link, R.drawable.ic_download, R.drawable.ic_settings, R.drawable.ic_globe, R.drawable.ic_video, R.drawable.ic_video, R.drawable.ic_top, R.drawable.ic_cut, R.drawable.ic_audio, R.drawable.ic_file, R.drawable.ic_image, R.drawable.ic_download, R.drawable.ic_link, R.drawable.ic_file, R.drawable.ic_download, R.drawable.ic_lock, R.drawable.ic_image, R.drawable.ic_pause, R.drawable.ic_top, R.drawable.ic_audio, R.drawable.ic_video, R.drawable.ic_trim, R.drawable.ic_cut, R.drawable.ic_status, R.drawable.ic_settings, R.drawable.ic_offline, R.drawable.ic_pause, R.drawable.ic_retry, R.drawable.ic_globe, R.drawable.ic_lock, R.drawable.ic_check, R.drawable.ic_share, R.drawable.ic_top, R.drawable.ic_share, R.drawable.ic_download,
+    R.drawable.ic_download, R.drawable.ic_check, R.drawable.ic_globe, R.drawable.ic_heart, R.drawable.ic_heart, R.drawable.ic_share, R.drawable.ic_globe, R.drawable.ic_video, R.drawable.ic_image, R.drawable.ic_video, R.drawable.ic_video, R.drawable.ic_image, R.drawable.ic_image, R.drawable.ic_link, R.drawable.ic_paste, R.drawable.ic_video, R.drawable.ic_audio, R.drawable.ic_image, R.drawable.ic_file, R.drawable.ic_globe, R.drawable.ic_pause, R.drawable.ic_trim, R.drawable.ic_status, R.drawable.ic_offline, R.drawable.ic_retry, R.drawable.ic_lock, R.drawable.ic_top, R.drawable.ic_download,
 )
 
-/** رحلة تعليمية: بطاقات تُقلَّب، تعرّف بالميزات وبصاحب التطبيق، وآخرها الدعم. */
+/** رحلة تعليمية: بطاقات تُقلَّب: صاحب التطبيق والدعم أولًا، ثم المنصات والميزات. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GuideScreen(onBack: () -> Unit, onSupport: () -> Unit) {
@@ -90,7 +91,7 @@ fun GuideScreen(onBack: () -> Unit, onSupport: () -> Unit) {
                             }
                             Text(titles[page], Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                             Text(texts[page], style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                            if (page == titles.lastIndex) Button(onSupport, Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.support)) }
+                            if (page == SUPPORT_CARD) Button(onSupport, Modifier.heightIn(min = 52.dp)) { Text(stringResource(R.string.support_page)) }
                         }
                     }
                 }

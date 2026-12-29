@@ -82,6 +82,7 @@ fun FeedbackScreen(report: String, onBack: () -> Unit) {
                 }
                 OutlinedTextField(text, { text = it.take(3000) }, Modifier.fillMaxWidth(), minLines = 5, label = { Text(stringResource(R.string.fb_hint)) })
                 OutlinedTextField(contact, { contact = it.take(120) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.fb_reply)) })
+                Text(stringResource(R.string.fb_device), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (report.isNotEmpty()) {
                     Text(stringResource(R.string.fb_attached), style = MaterialTheme.typography.titleSmall)
                     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {

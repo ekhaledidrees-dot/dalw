@@ -135,7 +135,7 @@
     <string name="receipt_message">Hello, this is the receipt for</string>
     <string name="owner_name">Eng. Khaled Idrees</string>
     <string name="owner_role">AI and SEO expert</string>
-    <string name="owner_bio">I’m Eng. Khaled Idrees, an AI and SEO expert with more than 7 years in digital marketing. I have worked on over 90 websites and I consult for companies. I believe a good tool is simple, clean and open to everyone.</string>
+    <string name="owner_bio">More than 7 years in digital marketing, over 90 websites, and consulting for companies. I work on turning paid, ad-filled apps into free apps, because a good tool should be simple, clean and open to everyone.</string>
     <string name="my_site">My website</string>
     <string name="linkedin">LinkedIn</string>
     <string name="privacy_none">Dalw collects no personal data</string>
@@ -181,91 +181,63 @@
     <string name="guide_offer">A short journey to learn how to use Dalw</string>
     <string-array name="guide_titles">
         <item>Welcome to Dalw</item>
-        <item>I’m Eng. Khaled Idrees</item>
+        <item>Eng. Khaled Idrees</item>
         <item>My experience, for you</item>
         <item>My zakat, and for my mother</item>
-        <item>Paste and download</item>
-        <item>From any app</item>
-        <item>Copied a link?</item>
-        <item>Select a link</item>
-        <item>Quick Settings tile</item>
-        <item>Open links with Dalw</item>
-        <item>Built-in browser</item>
-        <item>Search by words</item>
-        <item>Pick the quality</item>
-        <item>Download right away</item>
-        <item>Smaller size</item>
-        <item>Audio only</item>
-        <item>Subtitles</item>
-        <item>Photos and albums</item>
-        <item>A whole account or channel</item>
-        <item>Playlists and many links</item>
-        <item>Any file</item>
-        <item>Torrents</item>
-        <item>MEGA links</item>
-        <item>Sort your downloads</item>
+        <item>Support Dalw</item>
+        <item>Nothing to give?</item>
+        <item>Where does it download from?</item>
+        <item>YouTube</item>
+        <item>Instagram</item>
+        <item>Facebook</item>
+        <item>TikTok</item>
+        <item>X (Twitter)</item>
+        <item>Pinterest</item>
+        <item>Telegram</item>
+        <item>Paste or search</item>
+        <item>Quality and size</item>
+        <item>Audio and subtitles</item>
+        <item>Albums and accounts</item>
+        <item>Files and torrents</item>
+        <item>Browser and MEGA links</item>
         <item>Pause and resume</item>
-        <item>Move one to the front</item>
-        <item>Extract the audio</item>
-        <item>Shrink a video</item>
-        <item>Trim a clip</item>
-        <item>Split for sending</item>
+        <item>Shrink and trim</item>
         <item>WhatsApp statuses</item>
-        <item>Speed</item>
         <item>Save your data</item>
-        <item>Speed limit and hours</item>
         <item>A site stopped working?</item>
-        <item>Connection check</item>
-        <item>Your privacy</item>
-        <item>Open source</item>
-        <item>Your ideas matter</item>
-        <item>Updates without losing anything</item>
-        <item>Spread the word</item>
-        <item>Support the app</item>
+        <item>Your privacy is safe</item>
+        <item>Suggestions and updates</item>
+        <item>You’re ready</item>
     </string-array>
     <string-array name="guide_texts">
         <item>A short learning journey to show you how to use the app.</item>
-        <item>An AI and search engine optimization (SEO) expert, and I built Dalw.</item>
-        <item>I have more than 7 years in digital marketing and have worked on over 90 websites. I built Dalw to be a clean tool: no ads, no account.</item>
-        <item>This app, and every free app I make, is the zakat of my knowledge and is for the soul of my mother, Jahida Al-Sawadi, may God have mercy on her.\n\nO God, forgive her, have mercy on her, and make her grave a garden of Paradise.\n\nIf you cannot donate, a prayer for her is enough. If the app helped you, share it.</item>
-        <item>Copy the video link, then tap “Paste link”.</item>
-        <item>Tap “Share” on the video, then choose “Download with Dalw”.</item>
-        <item>When you open Dalw it offers to download the link you copied.</item>
-        <item>Select a link in any text, then choose “Download with Dalw”.</item>
-        <item>Pull down the shade and add the “Paste and download” tile.</item>
-        <item>In Settings, turn on “Site links open in Dalw”.</item>
-        <item>Tap the globe icon, browse, then download what you see.</item>
-        <item>Type words instead of a link and tap “Search” to search YouTube.</item>
-        <item>See every available quality and its size before downloading.</item>
-        <item>“Download now” starts with your preferred quality.</item>
-        <item>Turn on “Smaller size” for the same resolution in a lighter file when available.</item>
-        <item>Choose MP3 audio, or the original audio without conversion.</item>
-        <item>If subtitles exist, choose them to embed in the video.</item>
-        <item>A post with several photos? Pick some or all.</item>
-        <item>Paste the account link, then choose the first 10, 20, 50 or 100.</item>
-        <item>Paste a playlist, or several links at once.</item>
-        <item>A direct file link downloads in parallel parts, so it is faster.</item>
-        <item>Paste a magnet link, or choose “Torrent file”.</item>
-        <item>Public MEGA links work; when the free quota runs out it resumes later.</item>
-        <item>Show all, or only video, audio, images or files.</item>
-        <item>Pause and resume from the same point, even after the network drops.</item>
-        <item>From the item menu tap “Start now”.</item>
-        <item>From a downloaded video menu choose “Extract audio”.</item>
-        <item>Too big? Choose “Shrink” from its menu.</item>
-        <item>Keep only the part you want from a video or audio.</item>
-        <item>Split a large file into parts that are easy to send.</item>
-        <item>View a status, tap the status icon and save it before it disappears.</item>
-        <item>In Settings choose how many downloads and parts run at once.</item>
-        <item>Turn on “Wi-Fi only” to keep mobile data.</item>
-        <item>Set a maximum speed, or hours when downloads may run.</item>
-        <item>In Settings tap “Update” next to “Site engine”.</item>
-        <item>Finds what works on your network and copies the result.</item>
-        <item>No account, no personal data. I only receive download and user counts.</item>
-        <item>The code is public. Download what you own or have permission for.</item>
-        <item>In Settings open “Suggestions and contact” and tell me what you wish for or what broke.</item>
-        <item>You get an alert when a new version is out; install it over the old one and keep your downloads. Files live in Download/Dalw.</item>
-        <item>Send the site to anyone who needs it: dalw.khaledidrees.com</item>
-        <item>Dalw is free. If it helps you, support me with $2, $5, $10 or $20 via Sham Cash or PayPal.\n\nIf you cannot donate, a prayer for my mother is enough: O God, forgive her and have mercy on her.</item>
+        <item>An expert in artificial intelligence (AI) and search engine optimization (SEO).</item>
+        <item>More than 7 years in digital marketing and over 90 websites.\n\nI work on turning paid, ad-filled apps into free and clean apps.</item>
+        <item>This app, and every free app I make, is the zakat of my knowledge and is for the soul of my mother, Jahida Al-Sawadi, may God have mercy on her.\n\nO God, forgive her, have mercy on her, and make her grave a garden of Paradise.</item>
+        <item>Dalw is free. If it helps you, support it with $5 or whatever you can: Sham Cash inside Syria, PayPal outside.</item>
+        <item>No problem at all. A prayer for my mother is enough, and if the app helped you, share it.</item>
+        <item>YouTube, Instagram, Facebook, TikTok, X, Pinterest, Telegram, WhatsApp statuses and more.\n\nInside the platform: Tap “Share”, then “Download with Dalw”.</item>
+        <item>Video at the quality you choose, MP3 audio, subtitles, playlists and channels.\n\nTap “Share”, then “Download with Dalw”.</item>
+        <item>Reels, photos and carousels, and up to the latest 100 posts of a public account.\n\nTap “Share”, then “Download with Dalw”.</item>
+        <item>A public post’s video, its audio, or all its photos.\n\nTap “Share”, then “Download with Dalw”.</item>
+        <item>Video without a watermark when the platform offers a clean copy, plus photos and audio.\n\nTap “Share”, then “Download with Dalw”.</item>
+        <item>Videos, photos and GIFs from a public post or an account’s media.\n\nTap “Share”, then “Download with Dalw”.</item>
+        <item>A pin’s video or image at the largest size available.\n\nTap “Share”, then “Download with Dalw”.</item>
+        <item>Videos and photos from public channels.\n\nCopy the message link and paste it into Dalw.</item>
+        <item>Copy the video link, then tap “Paste link”.\n\nOr type words and tap “Search” to search YouTube.</item>
+        <item>See every quality with its size before you download.\n\nTurn on “Smaller size” for the same quality in a lighter file when available.</item>
+        <item>Choose MP3 or the original audio.\n\nIf subtitles exist, add them to the video.</item>
+        <item>A post with several photos? Take all of them or pick some.\n\nPaste an account link to get the first 10, 20, 50 or 100 posts.</item>
+        <item>Direct file links download in parts, so they finish faster.\n\nFor torrents, paste the magnet link or choose the file.</item>
+        <item>Browse any site from the globe icon and download what you see.\n\nPublic MEGA links work, and continue later if the free quota runs out.</item>
+        <item>Resume from where it stopped, even after the network drops.\n\nUse “Start now” in its menu to move it to the front.</item>
+        <item>File too big? Shrink it from its menu.\n\nOr keep only the part you want.</item>
+        <item>Watch the status in WhatsApp first.\n\nThen open the statuses icon in Dalw and save it before it disappears.</item>
+        <item>Turn on Wi-Fi only so mobile data is not used.\n\nSet a speed limit, or hours when it may download.</item>
+        <item>Update the site engine from Settings.\n\nIf it still fails, open the connection check.</item>
+        <item>No account and no personal data. I only receive the number of downloads and users, and the code is public.\n\nDownload what you own or have permission to download.</item>
+        <item>Write to me from the feedback page in Settings.\n\nA new version installs over the old one and keeps your downloads.</item>
+        <item>Paste your first link and try it.\n\nIf Dalw helps you, support it or say a prayer for my mother.</item>
     </string-array>
     <string name="mother_title">My zakat, and for my mother</string>
     <string name="mother_text">This app, and every free app I make, is the zakat of my knowledge and is for the soul of my mother, Jahida Al-Sawadi, may God have mercy on her.</string>
@@ -295,4 +267,6 @@
     <string name="updated">Updated to %1$s. Your downloads are as they were.</string>
     <string name="channel_update">Updates</string>
     <string name="privacy_send">Messages and crash reports are sent only when you tap “Send”, and you see what is in them first.</string>
+    <string name="support_page">Support page</string>
+    <string name="fb_device">Also sent: app version, Android version and phone model.</string>
 </resources>

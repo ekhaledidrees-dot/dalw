@@ -6,8 +6,8 @@
 
 ## التنزيل
 
-- الهواتف الحديثة: [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.0.apk)
-- الهواتف القديمة (32 بت): [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.0-old-phones.apk)
+- الهواتف الحديثة: [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.1.apk)
+- الهواتف القديمة (32 بت): [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.1-old-phones.apk)
 - موقع التطبيق: https://dalw.khaledidrees.com/
 
 بصمة SHA-256 للملفين في [فرع الملفات](https://github.com/ekhaledidrees-dot/dalw/tree/apk).
