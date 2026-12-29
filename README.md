@@ -1,17 +1,17 @@
 <div dir="rtl">
 
-# ملفات دلو 1.4.0
+# ملفات دلو 1.5.0
 
 | الهاتف | الملف |
 |---|---|
-| الهواتف الحديثة | [تنزيل](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.4.0.apk) |
-| الهواتف القديمة (32 بت) | [تنزيل](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.4.0-old-phones.apk) |
+| الهواتف الحديثة | [تنزيل](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.0.apk) |
+| الهواتف القديمة (32 بت) | [تنزيل](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.0-old-phones.apk) |
 
 بصمة SHA-256:
 
 ```
-40124f1f7dc233f000c5bb92f1c7af420ea6bc9886dc6f1038735eb8588791a9  dalw-1.4.0.apk
-c1c4c6179eb7214fd350c954f723c2930f8962babd7791903ff6e1f6349b1dc9  dalw-1.4.0-old-phones.apk
+ba0694d4ec892b91a542dadaf0108bcd6a8e8652cc9bc11c4e99a88f672c783f  dalw-1.5.0.apk
+d6a28e8ad37140d141d22d9a8473c99f41c3fbba81f6311951c2560470efdee1  dalw-1.5.0-old-phones.apk
 ```
 
 الكود المصدري في الفرع `main`.

@@ -1,0 +1,15 @@
+{
+ "code": 8,
+ "name": "1.5.0",
+ "notes": "رحلة تعليمية، اقتراحات وتواصل، وإصلاح حالات واتساب.",
+ "files": {
+  "arm64-v8a": {
+   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.0.apk",
+   "sha256": "ba0694d4ec892b91a542dadaf0108bcd6a8e8652cc9bc11c4e99a88f672c783f"
+  },
+  "armeabi-v7a": {
+   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.0-old-phones.apk",
+   "sha256": "d6a28e8ad37140d141d22d9a8473c99f41c3fbba81f6311951c2560470efdee1"
+  }
+ }
+}
