@@ -1,0 +1,11 @@
+{
+ "version": "1.0.0",
+ "notes": "أول إصدار لويندوز",
+ "pub_date": "2026-12-29T14:00:00Z",
+ "platforms": {
+  "windows-x86_64": {
+   "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRYW9MTHJ4QUl5L3JKenA2YzJNUlV2K3BLT1FhYjlOeHA1c1BGUE1yWGZZbE50Sk0zcnpuU0VMUTZLUjZCWEJQWUl2MjY0U2I1b0dRd21IWXo1SmVhZzhNVExuSXRpWWdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTUyODk3CWZpbGU6ZGFsdy1zZXR1cC0xLjAuMC5leGUKNjVydDhLZEd4aEhrQmluQVpxVEwvMHRyRGxjZlhQcnRQWHBXZDBKME15T1JEemVvNHJXdlBpUEpUY044Sk53cWtaWHFjby9GWHlTaVArMG1jMjNPRGc9PQo=",
+   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/windows/dalw-setup-1.0.0.exe"
+  }
+ }
+}
