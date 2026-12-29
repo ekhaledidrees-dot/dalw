@@ -123,7 +123,7 @@
     <string name="copy">Copy</string>
     <string name="copied">Copied</string>
     <string name="support_free">Dalw is completely free and will never charge you</string>
-    <string name="support_why">Support is optional, $1.5 to $10. It funds AI tools, Dalw development and other free apps.</string>
+    <string name="support_why">Support is optional. It funds AI tools, Dalw development and other free apps.</string>
     <string name="inside_syria">Inside Syria · Sham Cash</string>
     <string name="outside_syria">Outside Syria · PayPal</string>
     <string name="qr_code">Sham Cash code</string>
@@ -133,33 +133,35 @@
     <string name="open_paypal">Open PayPal</string>
     <string name="send_receipt">Send the receipt on WhatsApp</string>
     <string name="receipt_message">Hello, this is the receipt for</string>
-    <string name="owner_name">Khaled Idrees</string>
-    <string name="owner_role">SEO consultant</string>
-    <string name="owner_bio">I lead SEO at Takteek agency and consult for companies. Seven years in content, six in SEO, more than 90 websites.</string>
+    <string name="owner_name">Eng. Khaled Idrees</string>
+    <string name="owner_role">AI and SEO expert</string>
+    <string name="owner_bio">I’m Eng. Khaled Idrees, an AI and SEO expert with more than 7 years in digital marketing. I have worked on over 90 websites and I consult for companies. I believe a good tool is simple, clean and open to everyone.</string>
     <string name="my_site">My website</string>
     <string name="linkedin">LinkedIn</string>
     <string name="privacy_none">Dalw collects no personal data</string>
     <string name="privacy_sent_title">What is sent</string>
     <string name="privacy_sent">How many videos, images, audio and other files you downloaded, a random number so you are not counted twice, and the app version. No links, names or sites. It goes to khaledidrees.com; the server sees your IP address like any visit; it may stay in ordinary hosting logs and is not stored with the counts.</string>
-    <string name="send_counts">Send the counts</string>
     <string name="privacy_local_title">What stays on your phone</string>
     <string name="privacy_local">Your files and download history. No account, no sign-in.</string>
     <string name="privacy_out_title">Other connections</string>
-    <string name="privacy_out">Downloads go straight from the platform to your phone. Site engine updates come from pypi.org. An X account list may be fetched through FxTwitter.</string>
-    <string name="support_prompt">Dalw is completely free. If it helped you, $1.5 to $10 helps it grow.</string>
+    <string name="privacy_out">Downloads go straight from the platform to your phone. Site engine updates come from pypi.org. An X account list may be fetched through FxTwitter. New versions are checked on github.com.</string>
+    <string name="support_prompt">Dalw is completely free. Support it with PayPal or Sham Cash.</string>
     <string name="support_now">Support</string>
+    <string name="send_amount">Send %1$s</string>
     <string name="later">Later</string>
     <string name="never_remind">Do not remind me</string>
-    <string name="counts_notice">Dalw collects no personal data and sends only download counts.</string>
+    <string name="counts_notice">Dalw sends only the number of downloads and of app users. It never looks at your data.</string>
     <string name="ok">OK</string>
-    <string name="turn_off">Stop sending</string>
+    <string name="uninstall_app">Delete the app</string>
     <string name="trim">Trim a clip</string>
     <string name="cut">Cut</string>
     <string name="statuses">WhatsApp statuses</string>
-    <string name="status_pick_hint">View a status in WhatsApp, then choose its folder once</string>
-    <string name="status_pick">Choose folder</string>
-    <string name="status_empty">View statuses in WhatsApp first</string>
-    <string name="status_wrong_folder">That is not the statuses folder</string>
+    <string name="status_pick_hint">Tap “Allow”, then “Use this folder”</string>
+    <string name="status_pick">Allow</string>
+    <string name="status_change">Change folder</string>
+    <string name="status_allow_hint">Tap “Allow” to show statuses</string>
+    <string name="status_empty">View the status in WhatsApp, then come back here</string>
+    <string name="status_wrong_folder">This is not the WhatsApp folder</string>
     <string name="address">Link or search words</string>
     <string name="no_results">No results</string>
     <string name="diagnose">Connection check</string>
@@ -171,4 +173,126 @@
     <string name="trouble_quota">Free MEGA quota used up</string>
     <string name="quota_until">MEGA quota used up · resumes %1$s</string>
     <string name="privacy_torrent">With torrents, other peers can see your IP address.</string>
+    <string name="guide">Learning journey</string>
+    <string name="guide_start">Start</string>
+    <string name="guide_next">Next</string>
+    <string name="guide_prev">Back</string>
+    <string name="guide_skip">Skip</string>
+    <string name="guide_offer">A short journey to learn how to use Dalw</string>
+    <string-array name="guide_titles">
+        <item>Welcome to Dalw</item>
+        <item>I’m Eng. Khaled Idrees</item>
+        <item>My experience, for you</item>
+        <item>My zakat, and for my mother</item>
+        <item>Paste and download</item>
+        <item>From any app</item>
+        <item>Copied a link?</item>
+        <item>Select a link</item>
+        <item>Quick Settings tile</item>
+        <item>Open links with Dalw</item>
+        <item>Built-in browser</item>
+        <item>Search by words</item>
+        <item>Pick the quality</item>
+        <item>Download right away</item>
+        <item>Smaller size</item>
+        <item>Audio only</item>
+        <item>Subtitles</item>
+        <item>Photos and albums</item>
+        <item>A whole account or channel</item>
+        <item>Playlists and many links</item>
+        <item>Any file</item>
+        <item>Torrents</item>
+        <item>MEGA links</item>
+        <item>Sort your downloads</item>
+        <item>Pause and resume</item>
+        <item>Move one to the front</item>
+        <item>Extract the audio</item>
+        <item>Shrink a video</item>
+        <item>Trim a clip</item>
+        <item>Split for sending</item>
+        <item>WhatsApp statuses</item>
+        <item>Speed</item>
+        <item>Save your data</item>
+        <item>Speed limit and hours</item>
+        <item>A site stopped working?</item>
+        <item>Connection check</item>
+        <item>Your privacy</item>
+        <item>Open source</item>
+        <item>Your ideas matter</item>
+        <item>Updates without losing anything</item>
+        <item>Spread the word</item>
+        <item>Support the app</item>
+    </string-array>
+    <string-array name="guide_texts">
+        <item>A short learning journey to show you how to use the app.</item>
+        <item>An AI and search engine optimization (SEO) expert, and I built Dalw.</item>
+        <item>I have more than 7 years in digital marketing and have worked on over 90 websites. I built Dalw to be a clean tool: no ads, no account.</item>
+        <item>This app, and every free app I make, is the zakat of my knowledge and is for the soul of my mother, Jahida Al-Sawadi, may God have mercy on her.\n\nO God, forgive her, have mercy on her, and make her grave a garden of Paradise.\n\nIf you cannot donate, a prayer for her is enough. If the app helped you, share it.</item>
+        <item>Copy the video link, then tap “Paste link”.</item>
+        <item>Tap “Share” on the video, then choose “Download with Dalw”.</item>
+        <item>When you open Dalw it offers to download the link you copied.</item>
+        <item>Select a link in any text, then choose “Download with Dalw”.</item>
+        <item>Pull down the shade and add the “Paste and download” tile.</item>
+        <item>In Settings, turn on “Site links open in Dalw”.</item>
+        <item>Tap the globe icon, browse, then download what you see.</item>
+        <item>Type words instead of a link and tap “Search” to search YouTube.</item>
+        <item>See every available quality and its size before downloading.</item>
+        <item>“Download now” starts with your preferred quality.</item>
+        <item>Turn on “Smaller size” for the same resolution in a lighter file when available.</item>
+        <item>Choose MP3 audio, or the original audio without conversion.</item>
+        <item>If subtitles exist, choose them to embed in the video.</item>
+        <item>A post with several photos? Pick some or all.</item>
+        <item>Paste the account link, then choose the first 10, 20, 50 or 100.</item>
+        <item>Paste a playlist, or several links at once.</item>
+        <item>A direct file link downloads in parallel parts, so it is faster.</item>
+        <item>Paste a magnet link, or choose “Torrent file”.</item>
+        <item>Public MEGA links work; when the free quota runs out it resumes later.</item>
+        <item>Show all, or only video, audio, images or files.</item>
+        <item>Pause and resume from the same point, even after the network drops.</item>
+        <item>From the item menu tap “Start now”.</item>
+        <item>From a downloaded video menu choose “Extract audio”.</item>
+        <item>Too big? Choose “Shrink” from its menu.</item>
+        <item>Keep only the part you want from a video or audio.</item>
+        <item>Split a large file into parts that are easy to send.</item>
+        <item>View a status, tap the status icon and save it before it disappears.</item>
+        <item>In Settings choose how many downloads and parts run at once.</item>
+        <item>Turn on “Wi-Fi only” to keep mobile data.</item>
+        <item>Set a maximum speed, or hours when downloads may run.</item>
+        <item>In Settings tap “Update” next to “Site engine”.</item>
+        <item>Finds what works on your network and copies the result.</item>
+        <item>No account, no personal data. I only receive download and user counts.</item>
+        <item>The code is public. Download what you own or have permission for.</item>
+        <item>In Settings open “Suggestions and contact” and tell me what you wish for or what broke.</item>
+        <item>You get an alert when a new version is out; install it over the old one and keep your downloads. Files live in Download/Dalw.</item>
+        <item>Send the site to anyone who needs it: dalw.khaledidrees.com</item>
+        <item>Dalw is free. If it helps you, support me with $2, $5, $10 or $20 via Sham Cash or PayPal.\n\nIf you cannot donate, a prayer for my mother is enough: O God, forgive her and have mercy on her.</item>
+    </string-array>
+    <string name="mother_title">My zakat, and for my mother</string>
+    <string name="mother_text">This app, and every free app I make, is the zakat of my knowledge and is for the soul of my mother, Jahida Al-Sawadi, may God have mercy on her.</string>
+    <string name="mother_dua">O God, forgive her, have mercy on her, and make her grave a garden of Paradise.</string>
+    <string name="mother_ask">If you cannot donate, a prayer for her is enough. If the app helped you, share it.</string>
+    <string name="mother_short">If you cannot donate, a prayer for my mother is enough: O God, forgive her and have mercy on her.</string>
+    <string name="feedback">Suggestions and contact</string>
+    <string name="fb_suggest">Suggestion</string>
+    <string name="fb_problem">Problem</string>
+    <string name="fb_contact">Contact</string>
+    <string name="fb_hint">Write here</string>
+    <string name="fb_reply">Your email or number, if you want a reply</string>
+    <string name="send">Send</string>
+    <string name="fb_sent">Received, thank you</string>
+    <string name="fb_failed">Could not send right now</string>
+    <string name="fb_whatsapp">Send it on WhatsApp</string>
+    <string name="fb_attached">Sent with it</string>
+    <string name="report_error">Send error report</string>
+    <string name="crash_ask">Dalw stopped last time. Send me the report so I can fix it?</string>
+    <string name="no">No</string>
+    <string name="suggest_ask">Got a suggestion or a feature you wish for?</string>
+    <string name="suggest_write">Write it</string>
+    <string name="update_title">New version %1$s</string>
+    <string name="update_keep">Your downloads and files stay as they are.</string>
+    <string name="update_now">Update</string>
+    <string name="update_failed">Could not download the update</string>
+    <string name="updated">Updated to %1$s. Your downloads are as they were.</string>
+    <string name="channel_update">Updates</string>
+    <string name="privacy_send">Messages and crash reports are sent only when you tap “Send”, and you see what is in them first.</string>
 </resources>

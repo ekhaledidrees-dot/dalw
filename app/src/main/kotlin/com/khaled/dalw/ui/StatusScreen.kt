@@ -25,6 +25,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -70,8 +71,18 @@ fun StatusScreen(onBack: () -> Unit) {
         round++
         onPauseOrDispose {}
     }
-    val found by produceState<List<Status>?>(null, tree, round) {
-        value = tree?.let { withContext(Dispatchers.IO) { Statuses.list(context, it) } }
+    // أندرويد 10 فأقدم لا يحتاج اختيار مجلد: يكفي إذن التخزين.
+    val old = Build.VERSION.SDK_INT <= 29
+    var allowed by remember {
+        mutableStateOf(old && ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED)
+    }
+    val found by produceState<List<Status>?>(null, tree, round, allowed) {
+        val picked = tree
+        value = when {
+            picked != null -> withContext(Dispatchers.IO) { Statuses.list(context, picked) }
+            allowed -> withContext(Dispatchers.IO) { Statuses.direct() }
+            else -> null
+        }
     }
     val wrong = stringResource(R.string.status_wrong_folder)
     val failed = stringResource(R.string.trouble_unknown)
@@ -93,7 +104,7 @@ fun StatusScreen(onBack: () -> Unit) {
             }
         }
     }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = old && it }
     fun want(s: Status) {
         // أندرويد 10 فأقدم: الكتابة في التنزيلات تحتاج إذنًا.
         if (Build.VERSION.SDK_INT <= 29 && ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
@@ -102,22 +113,40 @@ fun StatusScreen(onBack: () -> Unit) {
             save(s)
         }
     }
+    val ready = tree != null || allowed
+    var refused by remember { mutableStateOf(false) }
+    val read = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        allowed = it
+        refused = !it
+    }
+    fun allow() {
+        // من رفض الإذن نهائيًا يبقى أمامه اختيار المجلد.
+        if (old && !allowed && !refused) read.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        else runCatching { pick.launch(Statuses.start(context)) }
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.statuses)) },
                 navigationIcon = { IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) } },
+                // متاح دائمًا: من اختار مجلدًا خاطئًا يغيّره من هنا.
+                actions = { if (tree != null && !old) TextButton({ runCatching { pick.launch(Statuses.start(context)) } }) { Text(stringResource(R.string.status_change)) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },
     ) { inner ->
         val list = found
-        if (tree == null || list != null && list.isEmpty()) {
+        if (!ready || list != null && list.isEmpty()) {
             Column(Modifier.fillMaxSize().padding(inner).padding(32.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-                Text(stringResource(if (tree == null) R.string.status_pick_hint else R.string.status_empty), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
-                // يبقى متاحًا مع مجلد فارغ: قد يكون المستخدم اختار مجلدًا قديمًا.
-                Button({ runCatching { pick.launch(Statuses.start()) } }) { Text(stringResource(R.string.status_pick)) }
+                val hint = when {
+                    ready -> R.string.status_empty
+                    old -> R.string.status_allow_hint
+                    else -> R.string.status_pick_hint
+                }
+                Text(stringResource(hint), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+                // يبقى متاحًا مع قائمة فارغة: قد يكون واتساب في مكان آخر.
+                Button(::allow) { Text(stringResource(if (ready) R.string.status_change else R.string.status_pick)) }
             }
         } else if (list != null) {
             LazyVerticalGrid(

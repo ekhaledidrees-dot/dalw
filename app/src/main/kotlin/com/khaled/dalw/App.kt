@@ -22,6 +22,8 @@ import com.khaled.dalw.data.Analyzer
 import com.khaled.dalw.data.Cookies
 import com.khaled.dalw.data.Downloads
 import com.khaled.dalw.data.Engine
+import com.khaled.dalw.data.Feedback
+import com.khaled.dalw.data.Updates
 import com.khaled.dalw.data.ItemDb
 import com.khaled.dalw.data.Net
 import com.khaled.dalw.data.Prefs
@@ -56,6 +58,7 @@ class App : Application(), SingletonImageLoader.Factory {
         cookies.forgetAccounts(this)
         downloads.poke()
         scope.launch { tally.send() }
+        scope.launch { updates.check() }
     }
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -67,6 +70,8 @@ class App : Application(), SingletonImageLoader.Factory {
     lateinit var storage: Storage private set
     lateinit var downloads: Downloads private set
     lateinit var tally: Tally private set
+    lateinit var updates: Updates private set
+    lateinit var feedback: Feedback private set
     val route = Route4()
 
     /** ملفات وصلت إلى الهاتف من خارج الطابور (حالات واتساب). */
@@ -95,6 +100,10 @@ class App : Application(), SingletonImageLoader.Factory {
         val runner = { Runner(this, engine, analyzer, http, storage, prefs, limit) }
         downloads = Downloads(ItemDb(this), prefs, runner, storage, limit, scope, { if (shown) DownloadService.start(this) }, ::wakeIn)
         tally = Tally(this, http)
+        updates = Updates(this, http)
+        updates.schedule()
+        feedback = Feedback(this, http)
+        feedback.watchCrashes()
         // المهام المحلية (قص وتقسيم وضغط) ليست تنزيلات فلا تُعدّ. البدء فوري كي لا يفوتنا أول اكتمال.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             downloads.done.collect { if (it.state == State.DONE && !it.local) saved(it.files) }

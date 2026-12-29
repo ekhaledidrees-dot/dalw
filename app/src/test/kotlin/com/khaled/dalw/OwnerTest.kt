@@ -28,11 +28,11 @@ class OwnerTest {
     }
 
     @Test
-    fun `support reminder is rare and can be silenced`() {
-        assertFalse(supportDue(completed = 5, askedAt = 0, never = false, now = now))
-        assertTrue(supportDue(completed = 6, askedAt = 0, never = false, now = now))
-        assertFalse(supportDue(completed = 50, askedAt = now - 29 * day, never = false, now = now))
-        assertTrue(supportDue(completed = 50, askedAt = now - 31 * day, never = false, now = now))
+    fun `support reminder is weekly and can be silenced`() {
+        assertFalse(supportDue(completed = 0, askedAt = 0, never = false, now = now))
+        assertTrue(supportDue(completed = 1, askedAt = 0, never = false, now = now))
+        assertFalse(supportDue(completed = 50, askedAt = now - 6 * day, never = false, now = now))
+        assertTrue(supportDue(completed = 50, askedAt = now - 8 * day, never = false, now = now))
         assertFalse(supportDue(completed = 50, askedAt = 0, never = true, now = now))
     }
 

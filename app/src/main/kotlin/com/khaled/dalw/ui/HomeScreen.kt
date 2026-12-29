@@ -89,6 +89,7 @@ class HomeActions(
     val pauseAll: () -> Unit,
     val resumeAll: () -> Unit,
     val remove: (Item, Boolean) -> Unit,
+    val report: (Item) -> Unit,
     val split: (Item, Long) -> Unit,
     val toAudio: (Item) -> Unit,
     val compress: (Item, Int) -> Unit,
@@ -348,6 +349,7 @@ private fun ItemMenu(item: Item, on: HomeActions, onClose: () -> Unit) {
             }
             if (item.state == State.FAILED && item.detail != null) {
                 MenuRow(R.drawable.ic_file, stringResource(R.string.copy_error), onClick = act { scope.launch { clipboard.setClipEntry(ClipData.newPlainText("", "${Build.VERSION.SDK_INT}\n${item.url}\n${item.detail}").toClipEntry()) } })
+                MenuRow(R.drawable.ic_share, stringResource(R.string.report_error), onClick = act { on.report(item) })
             }
             if (done) MenuRow(R.drawable.ic_close, stringResource(R.string.remove_from_list), onClick = act { on.remove(item, false) })
             MenuRow(R.drawable.ic_delete, stringResource(if (done) R.string.delete_file else R.string.delete), MaterialTheme.colorScheme.error, act { on.remove(item, true) })

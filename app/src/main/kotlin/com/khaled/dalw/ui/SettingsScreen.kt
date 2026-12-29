@@ -70,7 +70,7 @@ enum class EngineStatus { IDLE, BUSY, FRESH, UPDATED, FAILED }
 fun SettingsScreen(
     s: Settings, engine: String, status: EngineStatus,
     onChange: ((Settings) -> Settings) -> Unit, onEngine: () -> Unit, onBack: () -> Unit,
-    onSupport: () -> Unit, onAbout: () -> Unit, onPrivacy: () -> Unit,
+    onSupport: () -> Unit, onAbout: () -> Unit, onPrivacy: () -> Unit, onGuide: () -> Unit, onFeedback: () -> Unit,
 ) {
     val context = LocalContext.current
     var credits by remember { mutableStateOf(false) }
@@ -87,6 +87,8 @@ fun SettingsScreen(
         },
     ) { inner ->
         Column(Modifier.padding(inner).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 24.dp)) {
+            Go(stringResource(R.string.guide), onGuide)
+            Go(stringResource(R.string.feedback), onFeedback)
             Go(stringResource(R.string.support), onSupport)
             Go(stringResource(R.string.about_me), onAbout)
             Go(stringResource(R.string.privacy), onPrivacy)

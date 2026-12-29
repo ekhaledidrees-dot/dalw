@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.textclassifier.TextClassifier
@@ -52,6 +53,14 @@ import com.khaled.dalw.data.Look
 import com.khaled.dalw.data.Settings
 import com.khaled.dalw.ui.AboutScreen
 import com.khaled.dalw.ui.CountsNotice
+import com.khaled.dalw.ui.GuideOffer
+import com.khaled.dalw.ui.GuideScreen
+import com.khaled.dalw.ui.CrashPrompt
+import com.khaled.dalw.BuildConfig
+import com.khaled.dalw.ui.FeedbackScreen
+import com.khaled.dalw.ui.SuggestPrompt
+import com.khaled.dalw.ui.UpdatePrompt
+import com.khaled.dalw.data.scrub
 import com.khaled.dalw.ui.PrivacyScreen
 import com.khaled.dalw.ui.StatusScreen
 import com.khaled.dalw.ui.SupportPrompt
@@ -121,7 +130,7 @@ fun rememberPermissions(): () -> Unit {
     }
 }
 
-private enum class Screen { HOME, SETTINGS, BROWSER, STATUSES, SUPPORT, ABOUT, PRIVACY }
+private enum class Screen { HOME, SETTINGS, BROWSER, STATUSES, SUPPORT, ABOUT, PRIVACY, GUIDE, FEEDBACK }
 
 class MainActivity : ComponentActivity() {
     private val model: AppModel by viewModels()
@@ -209,20 +218,58 @@ class MainActivity : ComponentActivity() {
         // التذكير والإشعار يظهران على الشاشة الرئيسية الهادئة فقط.
         var told by remember { mutableStateOf(dalw.tally.told) }
         var remind by rememberSaveable { mutableStateOf(false) }
+        var suggest by rememberSaveable { mutableStateOf(false) }
+        var crash by remember { mutableStateOf(dalw.feedback.lastCrash()) }
+        val release by dalw.updates.found.collectAsStateWithLifecycle()
         val idle = items.none { it.state == State.RUNNING || it.state == State.QUEUED }
         LaunchedEffect(screen, idle, adding, items.size) {
-            if (screen == Screen.HOME && idle && adding == AddState.Closed && told && dalw.tally.dueSupport()) {
-                delay(1500)
-                dalw.tally.askedSupport()
-                remind = true
+            if (screen == Screen.HOME && idle && adding == AddState.Closed && told) {
+                if (dalw.tally.dueSupport()) {
+                    delay(1500)
+                    dalw.tally.askedSupport()
+                    remind = true
+                } else if (dalw.tally.dueSuggest()) {
+                    delay(1500)
+                    dalw.tally.askedSuggest()
+                    suggest = true
+                }
             }
         }
-        if (remind) {
+        if (remind && crash == null && release == null) {
             SupportPrompt(
                 onSupport = { remind = false; screen = Screen.SUPPORT },
                 onLater = { remind = false },
                 onNever = { remind = false; dalw.tally.neverAsk() },
             )
+        }
+        var offer by remember { mutableStateOf(!dalw.tally.guideSeen) }
+        fun guide(open: Boolean) {
+            dalw.tally.guideSeen = true
+            offer = false
+            if (open) screen = Screen.GUIDE
+        }
+        var report by rememberSaveable { mutableStateOf("") }
+        fun write(attached: String) {
+            report = attached
+            screen = Screen.FEEDBACK
+        }
+        LaunchedEffect(Unit) {
+            if (dalw.updates.justUpdated()) snack.showSnackbar(getString(R.string.updated, BuildConfig.VERSION_NAME), duration = SnackbarDuration.Long)
+        }
+        // نافذة واحدة في كل مرة: العطل، ثم التحديث، ثم تذكير الدعم، ثم دعوة الاقتراحات.
+        if (screen == Screen.HOME && told) {
+            val latest = release
+            when {
+                crash != null -> CrashPrompt(
+                    onSend = { write(crash.orEmpty()); crash = null; dalw.feedback.forgetCrash() },
+                    onNo = { crash = null; dalw.feedback.forgetCrash() },
+                )
+                latest != null && adding == AddState.Closed -> UpdatePrompt(latest, onLater = dalw.updates::later)
+                suggest && !remind -> SuggestPrompt(onWrite = { suggest = false; write("") }, onLater = { suggest = false })
+            }
+        }
+        fun uninstall() {
+            runCatching { startActivity(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", packageName, null))) }
         }
         fun tellDone() {
             dalw.tally.told = true
@@ -258,7 +305,10 @@ class MainActivity : ComponentActivity() {
         when (screen) {
             Screen.HOME -> HomeScreen(
                 items, live, hold, snack,
-                notice = { if (!told) CountsNotice(onOk = ::tellDone, onOff = { dalw.tally.setSendOn(false); tellDone() }) },
+                notice = {
+                    if (!told) CountsNotice(onOk = ::tellDone, onUninstall = ::uninstall)
+                    else if (offer) GuideOffer(onStart = { guide(true) }, onLater = { guide(false) })
+                },
                 on = HomeActions(
                     paste = {
                         // اللصق اليدوي يغني عن الاقتراح.
@@ -272,6 +322,7 @@ class MainActivity : ComponentActivity() {
                     pause = downloads::pause, resume = downloads::resume, first = downloads::first,
                     pauseAll = { downloads.pauseAll() }, resumeAll = { downloads.resumeAll() },
                     remove = ::remove,
+                    report = { item -> write(scrub("${hostOf(item.url)}\n${item.detail.orEmpty()}")) },
                     split = { item, size -> downloads.add { id -> Item(id, item.url, item.title, item.kind, Plan.Split(item.files[0], size), item.site, item.thumb) } },
                     toAudio = { item -> downloads.add { id -> Item(id, item.url, item.title, Kind.AUDIO, Plan.ToAudio(item.files[0]), item.site, item.thumb, duration = item.duration) } },
                     compress = { item, res -> downloads.add { id -> Item(id, item.url, item.title, Kind.VIDEO, Plan.Compress(item.files[0], res), item.site, item.thumb, duration = item.duration) } },
@@ -285,8 +336,16 @@ class MainActivity : ComponentActivity() {
                 val status by model.engineStatus.collectAsStateWithLifecycle()
                 SettingsScreen(
                     settings, version, status, onChange = dalw.prefs::update, onEngine = model::updateEngine, onBack = { screen = Screen.HOME },
-                    onSupport = { screen = Screen.SUPPORT }, onAbout = { screen = Screen.ABOUT }, onPrivacy = { screen = Screen.PRIVACY },
+                    onGuide = { guide(true) }, onFeedback = { write("") }, onSupport = { screen = Screen.SUPPORT }, onAbout = { screen = Screen.ABOUT }, onPrivacy = { screen = Screen.PRIVACY },
                 )
+            }
+            Screen.GUIDE -> {
+                BackHandler { screen = Screen.HOME }
+                GuideScreen(onBack = { screen = Screen.HOME }, onSupport = { screen = Screen.SUPPORT })
+            }
+            Screen.FEEDBACK -> {
+                BackHandler { screen = Screen.HOME }
+                FeedbackScreen(report) { screen = Screen.HOME }
             }
             Screen.STATUSES -> {
                 BackHandler { screen = Screen.HOME }
@@ -302,8 +361,7 @@ class MainActivity : ComponentActivity() {
             }
             Screen.PRIVACY -> {
                 BackHandler { screen = Screen.SETTINGS }
-                val sendOn by dalw.tally.sendOn.collectAsStateWithLifecycle()
-                PrivacyScreen(sendOn, onSend = { dalw.tally.setSendOn(it); if (it) tellDone() }) { screen = Screen.SETTINGS }
+                PrivacyScreen { screen = Screen.SETTINGS }
             }
             Screen.BROWSER -> BrowserScreen(address, onClose = { screen = Screen.HOME }) { url, found, referer -> model.add.submit(url, found, referer) }
         }

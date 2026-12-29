@@ -33,6 +33,9 @@ class ItemDb(context: Context) : SQLiteOpenHelper(context, "items.db", null, 1) 
 
     override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) = Unit
 
+    /** تثبيت إصدار أقدم فوق أحدث لا يمحو السجل ولا يُسقط التطبيق. */
+    override fun onDowngrade(db: SQLiteDatabase, from: Int, to: Int) = Unit
+
     fun load(): List<Item> = readableDatabase.rawQuery("SELECT body FROM items ORDER BY id DESC", null).use { c ->
         buildList { while (c.moveToNext()) runCatching { json.decodeFromString(Item.serializer(), c.getString(0)) }.onSuccess(::add) }
     }

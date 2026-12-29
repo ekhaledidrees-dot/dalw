@@ -11,8 +11,6 @@ import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -38,12 +36,17 @@ data class Counts(val videos: Long = 0, val images: Long = 0, val audios: Long =
     }
 }
 
-/** متى نذكّر بالدعم: بعد عدة تنزيلات ناجحة، ثم مرة في الشهر على الأكثر، ولا أبدًا لمن طلب ذلك. */
+/** متى نذكّر بالدعم: بعد أول تنزيل ناجح، ثم مرة في الأسبوع على الأكثر، ولا أبدًا لمن طلب ذلك. */
 fun supportDue(completed: Int, askedAt: Long, never: Boolean, now: Long): Boolean =
     !never && completed >= ASK_AFTER && now - askedAt >= ASK_EVERY
 
-private const val ASK_AFTER = 6
-private const val ASK_EVERY = 30L * 24 * 3600_000
+/** دعوة الاقتراحات: كل أسبوعين لمن نزّل شيئًا، ولا تأتي في يوم تذكير الدعم نفسه. */
+fun suggestDue(completed: Int, since: Long, supportAskedAt: Long, now: Long): Boolean =
+    completed >= ASK_AFTER && now - since >= SUGGEST_EVERY && now - supportAskedAt >= 24 * 3600_000L
+
+private const val SUGGEST_EVERY = 14L * 24 * 3600_000
+private const val ASK_AFTER = 1
+private const val ASK_EVERY = 7L * 24 * 3600_000
 
 /** نص الرسالة المرسلة إلى موقع صاحب التطبيق. هذا كل ما فيها. */
 fun pingBody(id: String, version: String, c: Counts): String = buildJsonObject {
@@ -61,18 +64,10 @@ class Tally(context: Context, http: OkHttpClient) {
     private val client = http.newBuilder().cookieJar(CookieJar.NO_COOKIES).followRedirects(false).build()
     private val sending = AtomicBoolean()
 
-    private val on = MutableStateFlow(store.getBoolean("on", true))
-    val sendOn: StateFlow<Boolean> = on
-
-    /** عُرض على المستخدم أن العدد يُرسل. لا إرسال قبل ذلك. */
+    /** ضغط المستخدم «حسنًا» بعد أن عرف ما يُرسل. لا إرسال قبل ذلك. */
     var told: Boolean
-        get() = store.getBoolean("told", false)
-        set(value) = store.edit { putBoolean("told", value) }
-
-    fun setSendOn(value: Boolean) {
-        store.edit { putBoolean("on", value) }
-        on.value = value
-    }
+        get() = store.getBoolean("agreed", false)
+        set(value) = store.edit { putBoolean("agreed", value) }
 
     private fun counts() = Counts(store.getLong("videos", 0), store.getLong("images", 0), store.getLong("audios", 0), store.getLong("files", 0))
 
@@ -91,8 +86,23 @@ class Tally(context: Context, http: OkHttpClient) {
         }
     }
 
+    /** عُرضت الرحلة التعليمية، أو فتحها المستخدم. */
+    var guideSeen: Boolean
+        get() = store.getBoolean("guide", false)
+        set(value) = store.edit { putBoolean("guide", value) }
+
     fun dueSupport(): Boolean =
         supportDue(store.getInt("completed", 0), store.getLong("askedAt", 0), store.getBoolean("never", false), System.currentTimeMillis())
+
+    fun dueSuggest(): Boolean {
+        val now = System.currentTimeMillis()
+        val since = store.getLong("suggestAt", 0)
+        // العدّ يبدأ من أول مرة نسأل فيها أنفسنا، لا من التثبيت.
+        if (since == 0L) askedSuggest()
+        return since != 0L && suggestDue(store.getInt("completed", 0), since, store.getLong("askedAt", 0), now)
+    }
+
+    fun askedSuggest() = store.edit { putLong("suggestAt", System.currentTimeMillis()) }
 
     fun askedSupport() = store.edit { putLong("askedAt", System.currentTimeMillis()) }
 
@@ -101,7 +111,7 @@ class Tally(context: Context, http: OkHttpClient) {
     /** يرسل الأعداد إن تغيّرت، مرة كل ست ساعات على الأكثر. الفشل صامت ويُعاد لاحقًا. */
     suspend fun send() {
         // نسخة التجربة لا تلوّث الإحصاءات.
-        if (BuildConfig.DEBUG || !on.value || !told || !sending.compareAndSet(false, true)) return
+        if (BuildConfig.DEBUG || !told || !sending.compareAndSet(false, true)) return
         try {
             val now = System.currentTimeMillis()
             val body = pingBody(id(), BuildConfig.VERSION_NAME, counts())
@@ -119,6 +129,6 @@ class Tally(context: Context, http: OkHttpClient) {
     }
 
     private companion object {
-        const val URL = "https://khaledidrees.com/wp-json/dalw/v1/ping"
+        const val URL = "https://dalw.khaledidrees.com/wp-json/dalw/v1/ping"
     }
 }

@@ -123,7 +123,7 @@
     <string name="copy">نسخ</string>
     <string name="copied">تم النسخ</string>
     <string name="support_free">دلو مجاني بالكامل، ولا يُسحب منك شيء</string>
-    <string name="support_why">الدعم اختياري، من 1.5 إلى 10 دولارات. يموّل أدوات الذكاء الاصطناعي، وتطوير دلو، وتطبيقات مجانية أخرى.</string>
+    <string name="support_why">الدعم اختياري. يموّل أدوات الذكاء الاصطناعي، وتطوير دلو، وتطبيقات مجانية أخرى.</string>
     <string name="inside_syria">داخل سوريا · شام كاش</string>
     <string name="outside_syria">خارج سوريا · باي بال</string>
     <string name="qr_code">رمز شام كاش</string>
@@ -133,33 +133,35 @@
     <string name="open_paypal">فتح باي بال</string>
     <string name="send_receipt">أرسل صورة الوصل على واتساب</string>
     <string name="receipt_message">السلام عليكم، هذه صورة وصل</string>
-    <string name="owner_name">خالد ادريس</string>
-    <string name="owner_role">استشاري سيو</string>
-    <string name="owner_bio">أدير قسم السيو في وكالة تكتيك، وأعمل مع الشركات مستشارًا. سبع سنوات في إدارة المحتوى وست في السيو، وأكثر من 90 موقعًا.</string>
+    <string name="owner_name">م. خالد ادريس</string>
+    <string name="owner_role">خبير ذكاء اصطناعي (AI) وتحسين محركات البحث (SEO)</string>
+    <string name="owner_bio">أنا م. خالد ادريس، خبير في الذكاء الاصطناعي وتحسين محركات البحث، ولديّ أكثر من 7 سنوات في التسويق الرقمي. عملت على أكثر من 90 موقعًا، وأقدّم الاستشارات للشركات. أؤمن بأن الأداة الجيدة بسيطة ونظيفة ومتاحة للجميع.</string>
     <string name="my_site">موقعي</string>
     <string name="linkedin">لينكد إن</string>
     <string name="privacy_none">دلو لا يجمع بياناتك الشخصية</string>
     <string name="privacy_sent_title">ما يُرسل</string>
     <string name="privacy_sent">أعداد الفيديوهات والصور والملفات التي نزّلتها، ورقم عشوائي لعدّ المستخدمين، ورقم الإصدار. لا روابط ولا أسماء ولا مواقع. تصل إلى موقع صاحب التطبيق، ويرى الخادم عنوان الإنترنت كأي زيارة، ولا يُخزَّن مع الأعداد.</string>
-    <string name="send_counts">إرسال العدد</string>
     <string name="privacy_local_title">ما يبقى على هاتفك</string>
     <string name="privacy_local">ملفاتك وسجل تنزيلاتك. لا حساب ولا تسجيل دخول.</string>
     <string name="privacy_out_title">اتصالات أخرى</string>
-    <string name="privacy_out">التنزيل من المنصة إلى هاتفك مباشرة. تحديث محرك المواقع من pypi.org. وقد تُجلب قائمة حساب في إكس عبر خدمة FxTwitter.</string>
-    <string name="support_prompt">دلو مجاني بالكامل. إن أفادك، فدعمك من 1.5 إلى 10 دولارات يساعد على تطويره.</string>
+    <string name="privacy_out">التنزيل من المنصة إلى هاتفك مباشرة. تحديث محرك المواقع من pypi.org، وفحص النسخ الجديدة من github.com. وقد تُجلب قائمة حساب في إكس عبر خدمة FxTwitter.</string>
+    <string name="support_prompt">دلو مجاني بالكامل. ادعم التطبيق عبر باي بال أو شام كاش.</string>
     <string name="support_now">ادعم</string>
+    <string name="send_amount">حوّل %1$s</string>
     <string name="later">لاحقًا</string>
     <string name="never_remind">لا تذكّرني</string>
-    <string name="counts_notice">دلو لا يجمع بياناتك الشخصية، ويرسل عدد التنزيلات فقط.</string>
+    <string name="counts_notice">يرسل دلو عدد التنزيلات وعدد مستخدمي التطبيق فقط، ولا يطّلع أبدًا على بياناتك.</string>
     <string name="ok">حسنًا</string>
-    <string name="turn_off">إيقاف الإرسال</string>
+    <string name="uninstall_app">حذف التطبيق</string>
     <string name="trim">قص مقطع</string>
     <string name="cut">قص</string>
     <string name="statuses">حالات واتساب</string>
-    <string name="status_pick_hint">شاهد الحالة في واتساب، ثم اختر مجلدها مرة واحدة</string>
-    <string name="status_pick">اختيار المجلد</string>
-    <string name="status_empty">شاهد الحالات في واتساب أولًا</string>
-    <string name="status_wrong_folder">هذا ليس مجلد الحالات</string>
+    <string name="status_pick_hint">اضغط «السماح»، ثم «استخدام هذا المجلد»</string>
+    <string name="status_pick">السماح</string>
+    <string name="status_change">تغيير المجلد</string>
+    <string name="status_allow_hint">اضغط «السماح» لعرض الحالات</string>
+    <string name="status_empty">شاهد الحالة في واتساب ثم ارجع إلى هنا</string>
+    <string name="status_wrong_folder">هذا ليس مجلد واتساب</string>
     <string name="address">رابط أو كلمات للبحث</string>
     <string name="no_results">لا نتائج</string>
     <string name="diagnose">فحص الاتصال</string>
@@ -171,4 +173,126 @@
     <string name="trouble_quota">انتهت حصة ميغا المجانية</string>
     <string name="quota_until">انتهت حصة ميغا · يكمل %1$s</string>
     <string name="privacy_torrent">في التورنت يرى المشاركون عنوانك على الإنترنت.</string>
+    <string name="guide">رحلة تعليمية</string>
+    <string name="guide_start">ابدأ</string>
+    <string name="guide_next">التالي</string>
+    <string name="guide_prev">السابق</string>
+    <string name="guide_skip">تخطّي</string>
+    <string name="guide_offer">رحلة تعليمية لتعرف كيف تستخدم دلو</string>
+    <string-array name="guide_titles">
+        <item>أهلًا بك في دلو</item>
+        <item>أنا م. خالد ادريس</item>
+        <item>خبرتي في خدمتك</item>
+        <item>زكاة علمي وعن روح والدتي</item>
+        <item>الصق ونزّل</item>
+        <item>من داخل أي تطبيق</item>
+        <item>رابط منسوخ؟</item>
+        <item>حدّد الرابط</item>
+        <item>زر في الإعدادات السريعة</item>
+        <item>افتح الروابط بدلو</item>
+        <item>المتصفح الداخلي</item>
+        <item>ابحث بالكلمات</item>
+        <item>اختر الدقة</item>
+        <item>نزّل فورًا</item>
+        <item>حجم أصغر</item>
+        <item>الصوت فقط</item>
+        <item>الترجمة</item>
+        <item>الصور والألبومات</item>
+        <item>حساب أو قناة كاملة</item>
+        <item>قوائم وروابط متعددة</item>
+        <item>أي ملف</item>
+        <item>التورنت</item>
+        <item>روابط ميغا</item>
+        <item>رتّب تنزيلاتك</item>
+        <item>أوقف وأكمل</item>
+        <item>قدّم المهم</item>
+        <item>استخرج الصوت</item>
+        <item>صغّر الفيديو</item>
+        <item>قص مقطع</item>
+        <item>قسّم للإرسال</item>
+        <item>حالات واتساب</item>
+        <item>السرعة</item>
+        <item>وفّر باقتك</item>
+        <item>حد السرعة والوقت</item>
+        <item>موقع توقف؟</item>
+        <item>فحص الاتصال</item>
+        <item>خصوصيتك</item>
+        <item>مفتوح المصدر</item>
+        <item>اقتراحاتك تهمني</item>
+        <item>تحديثات بلا ضياع</item>
+        <item>انشر الفائدة</item>
+        <item>ادعم التطبيق</item>
+    </string-array>
+    <string-array name="guide_texts">
+        <item>هذه رحلة تعليمية قصيرة لتعرف كيف تستخدم التطبيق.</item>
+        <item>خبير ذكاء اصطناعي (AI) وتحسين محركات البحث (SEO)، وأنا من صنع تطبيق دلو.</item>
+        <item>لديّ أكثر من 7 سنوات في التسويق الرقمي، وعملت على أكثر من 90 موقعًا. صنعت دلو ليكون أداة نظيفة: بلا إعلانات ولا حساب.</item>
+        <item>هذا التطبيق وكل تطبيق مجاني أصنعه زكاة عن علمي، وعن روح والدتي جهيدة السوادي رحمها الله.\n\nاللهم اغفر لها وارحمها، واجعل قبرها روضة من رياض الجنة.\n\nإن لم تملك ما تتبرع به فيكفي أن تدعو لها، وإن استفدت من التطبيق فانشره.</item>
+        <item>انسخ رابط الفيديو، ثم اضغط «لصق رابط».</item>
+        <item>اضغط «مشاركة» على الفيديو ثم اختر «تنزيل بدلو».</item>
+        <item>عند فتح دلو يقترح عليك تنزيل الرابط الذي نسخته.</item>
+        <item>حدّد رابطًا في أي نص، ثم اختر «تنزيل بدلو» من القائمة.</item>
+        <item>اسحب ستارة الإشعارات وأضف بلاطة «الصق ونزّل».</item>
+        <item>من الإعدادات فعّل «روابط المواقع تفتح بدلو».</item>
+        <item>اضغط أيقونة الكرة الأرضية، تصفّح الموقع، ثم نزّل ما تراه.</item>
+        <item>اكتب كلمات بدل الرابط واضغط «بحث» لتبحث في يوتيوب.</item>
+        <item>ترى كل دقة متاحة مع حجمها قبل التنزيل.</item>
+        <item>زر «نزّل فورًا» يبدأ بجودتك المفضلة دون انتظار القائمة.</item>
+        <item>فعّل «حجم أصغر» لتحصل على الدقة نفسها بملف أخف حين يتوفر.</item>
+        <item>اختر «صوت MP3» أو الصوت الأصلي بلا تحويل.</item>
+        <item>إن وُجدت ترجمة فاخترها لتُضاف داخل الفيديو.</item>
+        <item>منشور فيه عدة صور؟ اختر ما تريد منها أو كلها.</item>
+        <item>الصق رابط الحساب، ثم اختر أول 10 أو 20 أو 50 أو 100.</item>
+        <item>الصق قائمة تشغيل، أو عدة روابط معًا.</item>
+        <item>رابط ملف مباشر ينزل على أجزاء معًا، فيصير أسرع.</item>
+        <item>الصق رابطًا مغناطيسيًا، أو اختر «ملف تورنت».</item>
+        <item>روابط ميغا العامة تنزل، وإذا انتهت الحصة المجانية يكمل لاحقًا.</item>
+        <item>اعرض الكل، أو الفيديو أو الصوت أو الصور أو الملفات وحدها.</item>
+        <item>أوقف التنزيل وأكمله من موضعه، حتى بعد انقطاع الشبكة.</item>
+        <item>من قائمة التنزيل اضغط «البدء الآن».</item>
+        <item>من قائمة أي فيديو نزّلته اختر «استخراج الصوت».</item>
+        <item>الملف كبير؟ من قائمته اختر «صغّر الحجم».</item>
+        <item>خذ الجزء الذي تريده فقط من الفيديو أو الصوت.</item>
+        <item>قسّم الملف الكبير إلى أجزاء ترسلها بسهولة.</item>
+        <item>شاهد الحالة، ثم اضغط أيقونة الحالات واحفظها قبل أن تختفي.</item>
+        <item>من الإعدادات حدّد كم تنزيلًا معًا، وكم جزءًا للملف.</item>
+        <item>فعّل «الواي فاي فقط» كي لا تُستهلك بيانات الهاتف.</item>
+        <item>حدّد سرعة قصوى، أو ساعات ينزل فيها وحدها.</item>
+        <item>من الإعدادات اضغط «تحديث» عند «محرك المواقع».</item>
+        <item>يعرف ما ينجح على شبكتك، وينسخ النتيجة لترسلها.</item>
+        <item>لا حساب ولا بيانات شخصية. يصلني عدد التنزيلات وعدد المستخدمين فقط.</item>
+        <item>الكود منشور للجميع. نزّل ما تملكه أو ما أذن صاحبه بتنزيله.</item>
+        <item>من الإعدادات افتح «اقتراحات وتواصل» واكتب لي ما تتمنّاه أو ما تعطّل معك.</item>
+        <item>يصلك تنبيه عند صدور نسخة جديدة، فتثبتها فوق القديمة وتبقى تنزيلاتك. وملفاتك محفوظة في Download/Dalw.</item>
+        <item>أرسل رابط الموقع لمن يحتاج: dalw.khaledidrees.com</item>
+        <item>دلو مجاني. إن أفادك فادعمني بمبلغ 2 أو 5 أو 10 أو 20 دولارًا، عبر شام كاش أو باي بال.\n\nوإن لم تملك التبرع فيكفي دعاؤك لوالدتي: اللهم اغفر لها وارحمها.</item>
+    </string-array>
+    <string name="mother_title">زكاة علمي وعن روح والدتي</string>
+    <string name="mother_text">هذا التطبيق وكل تطبيق مجاني أصنعه زكاة عن علمي، وعن روح والدتي جهيدة السوادي رحمها الله.</string>
+    <string name="mother_dua">اللهم اغفر لها وارحمها، واجعل قبرها روضة من رياض الجنة.</string>
+    <string name="mother_ask">إن لم تملك ما تتبرع به فيكفي أن تدعو لها، وإن استفدت من التطبيق فانشره.</string>
+    <string name="mother_short">وإن لم تملك التبرع فيكفي دعاؤك لوالدتي: اللهم اغفر لها وارحمها.</string>
+    <string name="feedback">اقتراحات وتواصل</string>
+    <string name="fb_suggest">اقتراح</string>
+    <string name="fb_problem">مشكلة</string>
+    <string name="fb_contact">تواصل</string>
+    <string name="fb_hint">اكتب هنا</string>
+    <string name="fb_reply">بريدك أو رقمك إن أردت ردًّا</string>
+    <string name="send">إرسال</string>
+    <string name="fb_sent">وصلتني، شكرًا لك</string>
+    <string name="fb_failed">تعذّر الإرسال الآن</string>
+    <string name="fb_whatsapp">أرسلها على واتساب</string>
+    <string name="fb_attached">يُرسل معها</string>
+    <string name="report_error">أرسل تقرير الخطأ</string>
+    <string name="crash_ask">توقف دلو في المرة الماضية. ترسل لي التقرير لأصلحه؟</string>
+    <string name="no">لا</string>
+    <string name="suggest_ask">عندك اقتراح أو ميزة تتمنّاها؟</string>
+    <string name="suggest_write">اكتبه</string>
+    <string name="update_title">نسخة جديدة %1$s</string>
+    <string name="update_keep">تنزيلاتك وملفاتك تبقى كما هي.</string>
+    <string name="update_now">تحديث</string>
+    <string name="update_failed">تعذّر تنزيل التحديث</string>
+    <string name="updated">تم التحديث إلى %1$s. تنزيلاتك كما هي.</string>
+    <string name="channel_update">التحديثات</string>
+    <string name="privacy_send">رسائلك وتقارير الأعطال لا تُرسل إلا حين تضغط «إرسال»، وترى ما فيها قبل ذلك.</string>
 </resources>

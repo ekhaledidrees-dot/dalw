@@ -22,7 +22,11 @@ function dalw_table() {
     return $wpdb->prefix . 'dalw_installs';
 }
 
-register_activation_hook(__FILE__, function () {
+/** ينشئ الجدول مرة واحدة، سواء حُمّل الملف كإضافة أو من القالب. */
+add_action('init', function () {
+    if (get_option('dalw_stats_db') === '1') {
+        return;
+    }
     global $wpdb;
     require_once ABSPATH . 'wp-admin/includes/upgrade.php';
     $charset = $wpdb->get_charset_collate();
@@ -38,6 +42,7 @@ register_activation_hook(__FILE__, function () {
         PRIMARY KEY  (install_id),
         KEY first_seen (first_seen)
     ) $charset;");
+    update_option('dalw_stats_db', '1');
 });
 
 add_action('rest_api_init', function () {
@@ -129,4 +134,84 @@ function dalw_page() {
         echo '</tbody></table>';
     }
     echo '</div>';
+}
+
+/*
+ * الاقتراحات ورسائل التواصل وتقارير الأعطال: تُحفظ في جدول بلوحة التحكم وتُرسل لبريد المدير.
+ * لا يرسلها التطبيق إلا حين يضغط المستخدم «إرسال». لا نحفظ عنوان الإنترنت.
+ */
+const DALW_MESSAGES_PER_DAY = 500;
+const DALW_MAILS_PER_DAY = 100;
+
+add_action('init', function () {
+    register_post_type('dalw_message', array(
+        'labels' => array('name' => 'رسائل دلو', 'singular_name' => 'رسالة', 'menu_name' => 'رسائل دلو', 'search_items' => 'بحث', 'not_found' => 'لا رسائل بعد'),
+        'public' => false,
+        'show_ui' => true,
+        'show_in_rest' => false,
+        'menu_icon' => 'dashicons-email',
+        'menu_position' => 81,
+        'supports' => array('title', 'editor'),
+        'capability_type' => 'page',
+        'capabilities' => array('create_posts' => 'do_not_allow'),
+        'map_meta_cap' => true,
+    ));
+});
+
+add_action('rest_api_init', function () {
+    register_rest_route('dalw/v1', '/feedback', array(
+        'methods' => 'POST',
+        'permission_callback' => '__return_true',
+        'callback' => 'dalw_feedback',
+    ));
+});
+
+function dalw_feedback(WP_REST_Request $request) {
+    $refuse = new WP_Error('dalw_bad', 'bad request', array('status' => 400));
+    if (strlen($request->get_body()) > 40000) {
+        return $refuse;
+    }
+    $data = $request->get_json_params();
+    if (!is_array($data)) {
+        return $refuse;
+    }
+    $kinds = array('suggestion' => 'اقتراح', 'problem' => 'مشكلة', 'contact' => 'تواصل');
+    $kind = isset($data['kind']) && is_string($data['kind']) ? $data['kind'] : '';
+    if (!isset($kinds[$kind])) {
+        return $refuse;
+    }
+    $field = function ($name, $max) use ($data) {
+        $v = isset($data[$name]) && is_string($data[$name]) ? sanitize_textarea_field($data[$name]) : '';
+        return mb_substr($v, 0, $max);
+    };
+    $text = $field('text', 3000);
+    $report = $field('report', 4000);
+    if ($text === '' && $report === '') {
+        return $refuse;
+    }
+
+    $key = 'dalw_messages_' . gmdate('Ymd');
+    $today = (int) get_transient($key);
+    if ($today >= DALW_MESSAGES_PER_DAY) {
+        return new WP_Error('dalw_busy', 'try later', array('status' => 429));
+    }
+    set_transient($key, $today + 1, DAY_IN_SECONDS);
+
+    $contact = sanitize_text_field($field('contact', 120));
+    $android = isset($data['android']) && is_int($data['android']) ? $data['android'] : 0;
+    $body = $text
+        . ($contact !== '' ? "\n\nللرد: $contact" : '')
+        . "\n\nالإصدار: " . $field('v', 20) . " · أندرويد: $android · الجهاز: " . $field('device', 60)
+        . ($report !== '' ? "\n\n---- التقرير ----\n$report" : '');
+    $title = $kinds[$kind] . ': ' . mb_substr($text !== '' ? $text : $report, 0, 60);
+
+    $id = wp_insert_post(wp_slash(array('post_type' => 'dalw_message', 'post_status' => 'private', 'post_title' => $title, 'post_content' => $body)));
+    if (!$id || is_wp_error($id)) {
+        return new WP_Error('dalw_db', 'not saved', array('status' => 500));
+    }
+    if ($today < DALW_MAILS_PER_DAY) {
+        $headers = is_email($contact) ? array('Reply-To: ' . $contact) : array();
+        wp_mail(get_option('admin_email'), 'دلو - ' . $title, $body, $headers);
+    }
+    return new WP_REST_Response(array('ok' => true), 200);
 }
