@@ -1,15 +1,15 @@
 {
- "code": 17,
- "name": "1.5.9",
- "notes": "ستوري سناب شات العامة وروابط المشاركة المختصرة، وإصلاح رسالة خطأ ظهرت مع سناب.",
+ "code": 18,
+ "name": "1.6.0",
+ "notes": "حالات واتساب تظهر فورًا بعد مشاهدتها، مع زر تحديث، والجديد أولًا بعلامة «جديد».",
  "files": {
   "arm64-v8a": {
-   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.9.apk",
-   "sha256": "4f87630ecfb8c68d039effac5b3248eeedd344d246c86968790c311f0ea75078"
+   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.6.0.apk",
+   "sha256": "d9be104db2fd0895479a8e8e2a48d272d1eb8ea5ea2b5e0910af7b1093885bfd"
   },
   "armeabi-v7a": {
-   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.5.9-old-phones.apk",
-   "sha256": "e15c6d9a6975953e34a510d727068e1a89e1b8d2ad2507f22a914ac916c01a14"
+   "url": "https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.6.0-old-phones.apk",
+   "sha256": "8507bfb3effe74facada16c2d0a7b6e21bb083257d15cbb3c0d9d9b85a79be2a"
   }
  }
 }
