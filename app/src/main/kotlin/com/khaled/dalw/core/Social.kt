@@ -313,13 +313,6 @@ fun parseFacebookEmbed(html: String): String? =
 private val SPOTLIGHT = Regex("/spotlight/([\\w-]{10,})")
 private val LINKED_DATA = Regex("<script[^>]*application/ld\\+json[^>]*>(.*?)</script>", RegexOption.DOT_MATCHES_ALL)
 
-/** رابط قد يكون مقطع سبوتلايت: صريح، أو مختصر من زر المشاركة. */
-fun isSpotlight(url: String): Boolean {
-    val host = hostOf(url)
-    if (host != "snapchat.com" && !host.endsWith(".snapchat.com")) return false
-    return SPOTLIGHT.containsMatchIn(url) || "snapchat.com/t/" in url
-}
-
 private val PERIOD = Regex("PT(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?")
 
 /**
@@ -334,12 +327,16 @@ fun parseSpotlight(html: String, page: String, size: (String) -> Long = { 0 }): 
     val file = video["contentUrl"].text?.takeIf { it.startsWith("https://") } ?: return null
     val length = PERIOD.matchEntire(video["duration"].text.orEmpty())?.groupValues?.drop(1)?.fold(0) { sum, n -> sum * 60 + (n.toIntOrNull() ?: 0) } ?: 0
     fun side(name: String) = video[name].text?.filter { it.isDigit() }?.toIntOrNull() ?: 0
-    return MediaInfo(buildJsonObject {
+    return snapVideo(id, video["name"].text?.ifBlank { null } ?: "snapchat_${id.takeLast(8)}", page, file, video["thumbnailUrl"].text, length, side("width"), side("height"), size)
+}
+
+private fun snapVideo(id: String, title: String, page: String, file: String, thumb: String?, length: Int, width: Int, height: Int, size: (String) -> Long) =
+    MediaInfo(buildJsonObject {
         put("id", id)
-        put("title", video["name"].text?.ifBlank { null } ?: "snapchat_${id.takeLast(8)}")
+        put("title", title)
         put("webpage_url", page)
         put("duration", length)
-        video["thumbnailUrl"].text?.let { put("thumbnail", it) }
+        thumb?.let { put("thumbnail", it) }
         putJsonArray("formats") {
             addJsonObject {
                 put("format_id", "snap")
@@ -349,12 +346,92 @@ fun parseSpotlight(html: String, page: String, size: (String) -> Long = { 0 }): 
                 put("protocol", "https")
                 put("vcodec", "avc1")
                 put("acodec", "mp4a")
-                put("width", side("width").let { if (it > 0) it else 540 })
-                put("height", side("height").let { if (it > 0) it else 960 })
+                put("width", if (width > 0) width else 540)
+                put("height", if (height > 0) height else 960)
             }
         }
     })
+
+// ---------- ستوري سناب ----------
+
+/** ما في رابط سناب: [video] حين يكون فيديو واحدًا، وإلا فملفاته في [post]. */
+class Snap(val post: Post, val video: MediaInfo?)
+
+private val FLIGHT = Regex("self\\.__next_f\\.push\\(\\[1,(\".*?\")\\]\\)</script>", RegexOption.DOT_MATCHES_ALL)
+
+/** بيانات الصفحة مقطّعة على عدة وسوم، فنجمعها نصًا واحدًا. */
+private fun flight(html: String): String = FLIGHT.findAll(html)
+    .joinToString("") { runCatching { (lenient.parseToJsonElement(it.groupValues[1]) as? JsonPrimitive)?.content }.getOrNull().orEmpty() }
+
+/** المصفوفة التي تبدأ عند [at]، بعدّ الأقواس خارج النصوص. */
+private fun arrayAt(text: String, at: Int): String? {
+    var depth = 0
+    var quoted = false
+    var i = at
+    while (i < text.length) {
+        val c = text[i]
+        if (quoted) {
+            if (c == '\\') i++ else if (c == '"') quoted = false
+        } else {
+            when (c) {
+                '"' -> quoted = true
+                '[', '{' -> depth++
+                ']', '}' -> if (--depth == 0) return text.substring(at, i + 1)
+            }
+        }
+        i++
+    }
+    return null
 }
+
+private class Story(val current: Boolean, val items: List<JsonObject>)
+
+private fun stories(data: String): List<Story> {
+    val marker = "\"playback\":{\"kind\":\"story\",\"sequence\":{\"items\":"
+    val found = mutableListOf<Story>()
+    var at = data.indexOf(marker)
+    while (at >= 0) {
+        val start = at + marker.length
+        val items = arrayAt(data, start)?.let { runCatching { lenient.parseToJsonElement(it) as? JsonArray }.getOrNull() }
+            ?.mapNotNull { it as? JsonObject }?.filter { it["src"].text?.startsWith("https://") == true }.orEmpty()
+        // الستوري الحالي هو مدخل الصفحة نفسه، وما سواه مقتطفات محفوظة.
+        val current = data.substring((at - 400).coerceAtLeast(0), at).contains("\"entry\":{")
+        if (items.isNotEmpty()) found += Story(current, items)
+        at = data.indexOf(marker, start)
+    }
+    return found
+}
+
+/** مقاطع سبوتلايت المعلنة في صفحة الحساب. */
+private fun publicSpotlights(data: String): List<Attachment> =
+    Regex("\\{\"@context\":\"https://schema.org\",\"@type\":\"VideoObject\"").findAll(data)
+        .mapNotNull { m -> arrayAt(data, m.range.first)?.let { runCatching { lenient.parseToJsonElement(it) as? JsonObject }.getOrNull() } }
+        .mapNotNull { v -> v["contentUrl"].text?.takeIf { it.startsWith("https://") }?.let { Attachment(it, true, v["thumbnailUrl"].text) } }
+        .distinctBy { it.url }.toList()
+
+/**
+ * ستوري الحساب العام من بيانات صفحته: المقطع المطلوب وحده إن سمّاه الرابط، وإلا الستوري الحالي،
+ * وإلا مقاطع سبوتلايت المعلنة، وإلا المقتطفات المحفوظة.
+ */
+fun parseSnapStory(html: String, page: String, size: (String) -> Long = { 0 }): Snap? {
+    val data = flight(html)
+    val all = stories(data)
+    val (_, path) = parts(page) ?: return null
+    val asked = path.lastOrNull().orEmpty()
+    val one = all.asSequence().flatMap { it.items }.firstOrNull { it["id"].text == asked }
+    val name = path.firstOrNull { it.startsWith("@") } ?: "snapchat"
+    val chosen = one?.let(::listOf) ?: all.firstOrNull { it.current }?.items
+    val media = chosen?.map { Attachment(it["src"].text!!, it["kind"].text == "video", it["posterSrc"].text ?: it["src"].text) }
+        ?: publicSpotlights(data).ifEmpty { all.flatMap { it.items }.take(SNAP_LIMIT).map { Attachment(it["src"].text!!, it["kind"].text == "video", it["posterSrc"].text ?: it["src"].text) } }
+    if (media.isEmpty()) return null
+    val post = Post(page, name, media.first().preview, media)
+    val single = media.singleOrNull()?.takeIf { it.video }
+    // اسم الملف من رقم المقطع نفسه، لا من الرابط الذي قد يكون رابط حساب.
+    val id = chosen?.singleOrNull()?.get("id").text ?: single?.url?.substringBefore('?')?.substringAfterLast('/')?.substringBefore('.') ?: asked
+    return Snap(post, single?.let { snapVideo(id.takeLast(16), "${name.removePrefix("@")}_${id.takeLast(8)}", page, it.url, it.preview, 0, 0, 0, size) })
+}
+
+private const val SNAP_LIMIT = 60
 
 // ---------- ثريدز ----------
 
@@ -568,10 +645,17 @@ class Social(private val http: OkHttpClient) {
         parseSyndication(r.body).take(limit) to false
     }
 
-    suspend fun spotlight(url: String): MediaInfo? = withContext(Dispatchers.IO) {
+    /**
+     * أي رابط سناب: مختصر أو ستوري أو حساب أو سبوتلايت. محرك المواقع لا يقرأ هذه الصفحات ويُرفض طلبه،
+     * فنقرؤها بأنفسنا ونقول بصدق حين لا نجد فيها شيئًا. [Reply.code] غير 200 يعود كما هو.
+     */
+    suspend fun snapchat(url: String): Snap = withContext(Dispatchers.IO) {
         val r = http.read(Request.Builder().url(url).header("User-Agent", "Dalw/1 (+android download manager)").build())
-        if (r.code != 200) return@withContext null
-        parseSpotlight(r.body, r.url, ::length)
+        if (r.code != 200) throw HttpFailed(r.code)
+        parseSpotlight(r.body, r.url, ::length)?.let { return@withContext Snap(Post(r.url, it.title, null), it) }
+        // مقطع سبوتلايت مطلوب بعينه ولم نجده: لا نعطي غيره.
+        if (SPOTLIGHT.containsMatchIn(r.url)) throw HttpFailed(404)
+        parseSnapStory(r.body, r.url, ::length) ?: throw HttpFailed(204)
     }
 
     /** الصفحة تحمل المنشور حين تُطلب كصفحة تُفتح، ولا تحتاج إلى انتحال متصفح. */

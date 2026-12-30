@@ -18,6 +18,7 @@ import com.khaled.dalw.core.Profile
 import com.khaled.dalw.core.Route
 import com.khaled.dalw.core.Shared
 import com.khaled.dalw.core.Site
+import com.khaled.dalw.core.Snap
 import com.khaled.dalw.core.Social
 import com.khaled.dalw.core.Trouble
 import com.khaled.dalw.core.channelVideos
@@ -36,7 +37,6 @@ import com.khaled.dalw.core.parseInstagramEmbed
 import com.khaled.dalw.core.probe
 import com.khaled.dalw.core.profileOf
 import com.khaled.dalw.core.routeOf
-import com.khaled.dalw.core.isSpotlight
 import com.khaled.dalw.core.isThread
 import com.khaled.dalw.core.scanPage
 import com.khaled.dalw.core.troubleOf
@@ -162,6 +162,7 @@ class Analyzer(
         @Suppress("NAME_SHADOWING")
         val url = channelVideos(url)
         if (isThread(url)) thread(url)?.let { return@coroutineScope it }
+        if (Site.of(url) == Site.SNAPCHAT) return@coroutineScope snap(url)
         val route = routeOf(url)
         val stream = extOfUrl(url) in setOf("m3u8", "mpd")
         val known = Site.of(url) != null || stream
@@ -211,6 +212,31 @@ class Analyzer(
         if (found.media?.drm == true && found.album == null) throw Failed(Trouble.DRM)
         if (found.media?.live == true) throw Failed(Trouble.LIVE)
         found
+    }
+
+    private suspend fun snapPage(url: String): Snap = try {
+        social.snapchat(url)
+    } catch (e: HttpFailed) {
+        throw Failed(
+            when (e.code) {
+                404, 410 -> Trouble.GONE
+                204 -> Trouble.UNSUPPORTED
+                403, 429, 503 -> Trouble.BLOCKED
+                else -> Trouble.UNKNOWN
+            },
+            e.message ?: "",
+        )
+    } catch (e: IOException) {
+        throw Failed(Trouble.NETWORK, e.message ?: "")
+    }
+
+    private suspend fun snap(url: String): Found {
+        val s = snapPage(url)
+        s.video?.let {
+            cache["$url|0"] = Fresh(it, System.currentTimeMillis())
+            return Found(url, media = it)
+        }
+        return Found(url, album = s.post.album("snapchat_${s.post.title.removePrefix("@")}"))
     }
 
     /** null حين لا نجد المنشور في صفحته، فيأخذ الرابط مساره المعتاد. */
@@ -309,8 +335,7 @@ class Analyzer(
     }
 
     private suspend fun single(url: String, referer: String?, pick: Int): Extracted {
-        // محرك المواقع لا يقرأ صفحات سناب الجديدة. إن لم نجد المقطع نتركه له.
-        if (isSpotlight(url)) runCatchingIo { social.spotlight(url) }.getOrNull()?.let { return Extracted.One(it) }
+        if (Site.of(url) == Site.SNAPCHAT) return Extracted.One(snapPage(url).video ?: throw Failed(Trouble.UNSUPPORTED))
         if (isThread(url)) runCatchingIo { social.thread(url) }.getOrNull()?.video?.let { return Extracted.One(it) }
         // فيسبوك يعرض صفحة الدخول لبعض الزوار على فيديو عام، ويقبل الطلب الذي يليه.
         val tries = if (Site.of(url) == Site.FACEBOOK) 3 else 1

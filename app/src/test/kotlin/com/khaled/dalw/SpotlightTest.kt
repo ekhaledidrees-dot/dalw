@@ -2,8 +2,9 @@
 package com.khaled.dalw
 
 import com.khaled.dalw.core.Social
-import com.khaled.dalw.core.isSpotlight
+import com.khaled.dalw.core.parseSnapStory
 import com.khaled.dalw.core.parseSpotlight
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
@@ -17,14 +18,6 @@ class SpotlightTest {
     private val id = "W7_EDlXWTBiXAEEniNoMPwAAYYWtidGh"
     private fun html(of: String) = """<script type="application/ld+json">{"@type":"BreadcrumbList"}</script>
         <script type="application/ld+json">{"@type":"VideoObject","url":"https://www.snapchat.com/@a/spotlight/$of","name":"درس","duration":"PT1M15S","width":"540","height":"960","thumbnailUrl":"https://cf-st.sc-cdn.net/d/x.256.IRZXSOY","contentUrl":"https://cf-st.sc-cdn.net/d/x.27.IRZXSOY?mo=1&uc=46"}</script>"""
-
-    @Test fun links() {
-        assertTrue(isSpotlight("https://www.snapchat.com/spotlight/$id"))
-        assertTrue(isSpotlight("https://www.snapchat.com/@name.x/spotlight/$id?share_id=1"))
-        assertTrue(isSpotlight("https://snapchat.com/t/AbC123"))
-        assertFalse(isSpotlight("https://www.snapchat.com/add/name"))
-        assertFalse(isSpotlight("https://example.com/spotlight/$id"))
-    }
 
     @Test fun readsPublicVideo() {
         val m = parseSpotlight(html(id), "https://www.snapchat.com/@a/spotlight/$id")!!
@@ -44,10 +37,40 @@ class SpotlightTest {
         assertNull(parseSpotlight(html(id), "https://www.snapchat.com/"))
     }
 
+    private fun flight(vararg chunks: String) = chunks.joinToString("") { "<script>self.__next_f.push([1," + JsonPrimitive(it) + "])</script>" }
+
+    private fun items(vararg ids: Pair<String, String>) = ids.joinToString(",") { (id, kind) -> """{"kind":"$kind","id":"$id","src":"https://cf-st.sc-cdn.net/d/$id","posterSrc":"https://cf-st.sc-cdn.net/d/$id.256"}""" }
+
+    private val profile = flight(
+        """22:[{"entry":{"id":"now2","href":"/@a/now2","playback":{"kind":"story","sequence":{"items":[${items("now1" to "video", "now2" to "image")}],"startIndex":0}}}}""",
+        """,{"playback":{"kind":"story","sequence":{"items":[${items("old1" to "video")}]}}}]""",
+    )
+
+    @Test fun currentStory() {
+        val s = parseSnapStory(profile, "https://www.snapchat.com/@a")!!
+        assertEquals(listOf(true, false), s.post.media.map { it.video })
+        assertNull(s.video)
+    }
+
+    @Test fun oneSnapByItsLink() {
+        val s = parseSnapStory(profile, "https://www.snapchat.com/@a/now1?share_id=x")!!
+        assertEquals("https://cf-st.sc-cdn.net/d/now1", s.video!!.video(0)!!.parts.single().url)
+        // مقطع من المقتطفات المحفوظة يُطلب برقمه أيضًا.
+        assertEquals("https://cf-st.sc-cdn.net/d/old1", parseSnapStory(profile, "https://www.snapchat.com/@a/old1")!!.post.media.single().url)
+    }
+
+    @Test fun nothingPublic() {
+        assertNull(parseSnapStory(flight("""{"a":1}"""), "https://www.snapchat.com/@a"))
+        assertNull(parseSnapStory("<html></html>", "https://www.snapchat.com/@a"))
+    }
+
     /** على الشبكة الحقيقية، بطلب صريح فقط: DALW_LIVE=1. */
     @Test fun live() {
         assumeTrue(System.getenv("DALW_LIVE") == "1")
-        val a = runBlocking { Social(OkHttpClient()).spotlight("https://www.snapchat.com/spotlight/W7_EDlXWTBiXAEEniNoMPwAAYYWtidGhudGZpAX1TKn0JAX1TKnXJAAAAAA") }!!
-        println("LIVE " + a.title + " " + a.video(0)!!.size + " " + a.duration + " " + a.qualities.map { it.res } + " " + a.video(0)!!.parts.single().url)
+        val social = Social(OkHttpClient())
+        for (url in (System.getenv("DALW_SNAP") ?: "").split(' ').filter { it.isNotEmpty() }) {
+            val r = runCatching { runBlocking { social.snapchat(url) } }
+            println("LIVE $url -> " + r.fold({ s -> "media=${s.post.media.size} video=${s.video?.video(0)?.size} ${s.video?.title ?: s.post.title}" }, { it.toString() }))
+        }
     }
 }
