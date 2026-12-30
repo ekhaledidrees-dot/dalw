@@ -12,6 +12,7 @@ import com.khaled.dalw.core.kindOf
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
 
 /** حالة شاهدها المستخدم في واتساب، وما زالت على هاتفه. */
 data class Status(val uri: Uri, val name: String, val video: Boolean, val at: Long)
@@ -50,6 +51,13 @@ fun statusGuesses(root: String): List<String> {
 class StatusScan(val folder: Boolean, val items: List<Status>)
 
 fun statusFresh(at: Long, now: Long): Boolean = at <= 0 || now - at < FRESH_MS
+
+/** ما لم يظهر من قبل أولًا، ثم الأحدث. قد يكون واتساب نزّل الحالة قبل أن تشاهدها، فتاريخ ملفها وحده لا يكفي. */
+fun statusOrder(all: List<Status>, known: Set<String>?): List<Status> =
+    all.sortedWith(compareByDescending<Status> { statusNew(it.name, known) }.thenByDescending { it.at })
+
+/** أول زيارة لا شيء فيها «جديد»: [known] فارغة حتى نعرف ما كان موجودًا. */
+fun statusNew(name: String, known: Set<String>?): Boolean = known != null && name !in known
 
 /**
  * واتساب يحفظ الحالات المشاهدة في مجلد مخفي. يختار المستخدم مجلد واتساب مرة واحدة من نافذة النظام،
@@ -91,7 +99,8 @@ object Statuses {
     /** الحديثة أولًا. وإن كانت كلها قديمة نعرضها: ساعة الملف قد لا تكون وقت مشاهدته. */
     private fun recent(all: List<Status>): List<Status> {
         val now = System.currentTimeMillis()
-        val sorted = all.distinctBy { it.uri }.sortedByDescending { it.at }
+        // إذنان متداخلان يعطيان الملف نفسه بعنوانين، واسم الحالة عند واتساب لا يتكرر.
+        val sorted = all.distinctBy { it.name }.sortedByDescending { it.at }
         return sorted.filter { statusFresh(it.at, now) }.ifEmpty { sorted }
     }
 
@@ -106,10 +115,27 @@ object Statuses {
         return StatusScan(folders.isNotEmpty(), recent(items))
     }
 
-    /** حالات كل المجلدات التي سمح بها المستخدم. */
-    fun list(context: Context): StatusScan {
-        val scans = context.contentResolver.persistedUriPermissions.filter { it.isReadPermission && allowed(it.uri) }.map { scan(context, it.uri) }
+    /** مجلدات الحالات التي وُجدت في آخر بحث كامل، لكل مجلد مسموح. */
+    private val folders = ConcurrentHashMap<Uri, Set<String>>()
+
+    /**
+     * حالات كل المجلدات التي سمح بها المستخدم. [quick] يقرأ مجلدات الحالات المعروفة وحدها دون بحث،
+     * فيظهر ما شوهد للتو خلال لحظة.
+     */
+    fun list(context: Context, quick: Boolean = false): StatusScan {
+        val scans = context.contentResolver.persistedUriPermissions.filter { it.isReadPermission && allowed(it.uri) }.map { permission ->
+            val known = folders[permission.uri]
+            if (quick && !known.isNullOrEmpty()) again(context, permission.uri, known) else scan(context, permission.uri)
+        }
         return StatusScan(scans.any { it.folder }, recent(scans.flatMap { it.items }))
+    }
+
+    private fun again(context: Context, tree: Uri, known: Set<String>): StatusScan {
+        val found = ArrayList<Status>()
+        var any = false
+        for (folder in known) if (read(context, tree, folder, found) { _, _ -> }) any = true
+        // المجلد اختفى (نُقل واتساب أو أعيد تثبيته): نبحث من جديد.
+        return if (any) StatusScan(true, found) else scan(context, tree)
     }
 
     private fun scan(context: Context, tree: Uri): StatusScan {
@@ -119,6 +145,7 @@ object Statuses {
         for (guess in statusGuesses(root)) if (read(context, tree, guess, found) { _, _ -> }) seen += guess
         // ومسارات لا نعرفها: نبحث داخل المجلد المختار.
         walk(context, tree, root, 0, seen, found)
+        folders[tree] = seen
         return StatusScan(seen.isNotEmpty(), found)
     }
 

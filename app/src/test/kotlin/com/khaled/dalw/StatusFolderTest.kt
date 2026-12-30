@@ -4,6 +4,7 @@ package com.khaled.dalw
 import com.khaled.dalw.data.statusFolderAllowed
 import com.khaled.dalw.data.statusFresh
 import com.khaled.dalw.data.statusGuesses
+import com.khaled.dalw.data.statusNew
 import com.khaled.dalw.data.statusWalk
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -43,5 +44,12 @@ class StatusFolderTest {
         val now = 10L * 24 * 3600_000
         assertTrue(statusFresh(now - 23 * 3600_000L, now))
         assertFalse(statusFresh(now - 72 * 3600_000L, now))
+    }
+
+    @Test
+    fun newStatusesComeFirst() {
+        assertFalse(statusNew("a", null))
+        assertFalse(statusNew("a", setOf("a")))
+        assertTrue(statusNew("b", setOf("a")))
     }
 }

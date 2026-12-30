@@ -10,6 +10,15 @@ import com.khaled.dalw.data.Status
 import com.khaled.dalw.data.Statuses
 import java.io.File
 
+private fun Context.seen() = getSharedPreferences("statuses_seen", Context.MODE_PRIVATE)
+
+/** أسماء الحالات التي ظهرت من قبل. null قبل أول زيارة. */
+fun Context.seenStatuses(): Set<String>? = seen().getStringSet("names", null)
+
+fun Context.rememberStatuses(names: Set<String>) {
+    if (names != seenStatuses()) seen().edit { putStringSet("names", names) }
+}
+
 private fun Context.kept() = getSharedPreferences("statuses", Context.MODE_PRIVATE)
 
 /** اسم الحالة عند واتساب وملفها عندنا. من حذف الملف يستطيع حفظها من جديد. */

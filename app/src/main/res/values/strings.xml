@@ -290,4 +290,9 @@
     <string name="open">Open</string>
     <string name="status_saved_some">%1$d of %2$d saved</string>
     <string name="storage_needed">Allow storage for Dalw in phone settings</string>
+    <string name="status_refresh">Refresh</string>
+    <string name="status_new">New</string>
+    <string name="status_nothing_new">No new statuses</string>
+    <string name="status_found">New statuses: %1$d</string>
+    <string name="status_title">Statuses</string>
 </resources>
