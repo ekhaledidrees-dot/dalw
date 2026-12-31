@@ -116,7 +116,7 @@ export function SchedulerSheet({ initial }: { initial?: string }) {
 
       <section className="sched__pane">
         <div className="qhead">
-          <input className="qhead__name" aria-label={t("Queue name")} value={draft.name} onChange={(e) => set({ name: e.target.value })} />
+          <input className="qhead__name" aria-label={t("Queue name")} value={displayName(draft.name)} onChange={(e) => set({ name: e.target.value })} />
           {s.enabled && next && (
             <span className="badge badge--info">
               <Icon name="status-scheduled" size={12} strokeWidth={2} /> {t("Next run {time}", { time: formatScheduleDateTime(next) })}

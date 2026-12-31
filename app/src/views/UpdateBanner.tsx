@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { Icon } from "../design/icons";
-import { api, inTauri, onAppEvent, type UpdateInfo } from "../lib/api";
+import { api, onAppEvent, type UpdateInfo } from "../lib/api";
 import { t, tk } from "../lib/i18n";
 import { openUrl, REPO_URL } from "../lib/links";
 import { useApp } from "../lib/store";
@@ -26,26 +26,26 @@ interface UpdateState {
 
 const useUpdate = create<UpdateState>(() => ({ info: null, later: null, phase: "idle", progress: 0 }));
 
-// "Later" lasts until Dalw quits, also when the main window is created again after a while in
-// the tray (it is closed there to free memory), so it is kept with this run's id.
+// "Later" lasts a week, whatever version comes meanwhile and however often Dalw is started.
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const LATER_KEY = "dalw.updateLater";
 
 function postpone(version: string) {
   useUpdate.setState({ later: version });
-  void api
-    .appRunId()
-    .then((run) => localStorage.setItem(LATER_KEY, JSON.stringify({ run, version })))
-    .catch(() => {});
+  try {
+    localStorage.setItem(LATER_KEY, JSON.stringify({ at: Date.now(), version }));
+  } catch {
+    /* storage unavailable */
+  }
 }
 
-if (inTauri) {
-  void api
-    .appRunId()
-    .then((run) => {
-      const saved = JSON.parse(localStorage.getItem(LATER_KEY) ?? "null") as { run?: number; version?: string } | null;
-      if (saved?.run === run && saved.version && !useUpdate.getState().later) useUpdate.setState({ later: saved.version });
-    })
-    .catch(() => {});
+function postponed(): boolean {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LATER_KEY) ?? "null") as { at?: number } | null;
+    return !!saved?.at && Date.now() - saved.at < WEEK_MS;
+  } catch {
+    return false;
+  }
 }
 
 /** When the latest check started (counted from the app's start until the first one). */
@@ -96,7 +96,7 @@ export function UpdateBanner() {
     return scheduleUpdateChecks(() => void checkForUpdates(), () => lastCheckAt, windowEnv);
   }, [enabled]);
 
-  const show = !!info && later !== info.version;
+  const show = !!info && later !== info.version && !postponed();
   const busy = phase !== "idle";
   return (
     <div className="cbanner-slot">

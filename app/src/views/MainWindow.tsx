@@ -1,3 +1,4 @@
+import { reason } from "../lib/reason";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect } from "react";
 import { handleDrop } from "../lib/drop";
@@ -192,7 +193,7 @@ function useCoreNotifications() {
     let off: (() => void) | undefined;
     void import("../lib/api").then(({ onCoreEvent }) =>
       onCoreEvent((e) => {
-        if (e.type === "failed") toast(t("Download failed"), { kind: "error", body: `${e.payload.fileName}${e.payload.error ? ` — ${e.payload.error}` : ""}` });
+        if (e.type === "failed") toast(t("Download failed"), { kind: "error", body: `${e.payload.fileName}${e.payload.error ? ` — ${reason(e.payload.error)}` : ""}` });
         else if (e.type === "queueFinished") toast(t("{name} finished", { name: e.payload.name }), { kind: "success" });
         else if (e.type === "notify") toast(e.payload.title, { body: e.payload.body });
         else if (e.type === "clipboardUrls" && e.payload.length)

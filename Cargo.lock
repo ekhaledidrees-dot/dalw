@@ -1258,7 +1258,7 @@ dependencies = [
 
 [[package]]
 name = "dalw-app"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "anyhow",
  "arboard",
@@ -1297,7 +1297,7 @@ dependencies = [
 
 [[package]]
 name = "dalw-core"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "aes 0.9.2",
  "anyhow",
@@ -1349,7 +1349,7 @@ dependencies = [
 
 [[package]]
 name = "dalw-engine"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "aes 0.8.4",
  "base64 0.22.1",
@@ -1393,7 +1393,7 @@ dependencies = [
 
 [[package]]
 name = "dalw-native-host"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "getrandom 0.4.3",
  "serde",
@@ -1408,7 +1408,7 @@ dependencies = [
 
 [[package]]
 name = "dalw-send"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "anyhow",
  "axum",
@@ -1441,7 +1441,7 @@ dependencies = [
 
 [[package]]
 name = "dalw-testserver"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "aes 0.8.4",
  "base64 0.22.1",
@@ -1462,7 +1462,7 @@ dependencies = [
 
 [[package]]
 name = "dalw-torrent"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "anyhow",
  "bytes",
@@ -1477,7 +1477,7 @@ dependencies = [
 
 [[package]]
 name = "dalw-video"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "bytes",
  "chrono",

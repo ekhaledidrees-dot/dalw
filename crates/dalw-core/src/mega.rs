@@ -19,6 +19,8 @@ use serde_json::{Value, json};
 /// Marks a download whose file must be decrypted once it is whole: `…#dalw-mega=<key>`.
 /// A fragment never leaves the computer.
 const MARK: &str = "#dalw-mega=";
+/// The link the address came from, so an expired one can be asked for again.
+const FROM: &str = "&from=";
 const API: &str = "https://g.api.mega.co.nz/cs";
 
 #[derive(Debug, Clone, PartialEq)]
@@ -194,8 +196,29 @@ async fn nodes(http: &reqwest::Client, link: &Link) -> Result<Vec<Node>> {
         .collect())
 }
 
-fn marked(url: &str, key: &[u8]) -> String {
-    format!("{url}{MARK}{}", hex::encode(key))
+fn marked(url: &str, key: &[u8], link: &Link, node: Option<&str>) -> String {
+    let from = if link.folder {
+        format!("https://mega.nz/folder/{}#{}/file/{}", link.id, link.key, node.unwrap_or_default())
+    } else {
+        format!("https://mega.nz/file/{}#{}", link.id, link.key)
+    };
+    format!("{url}{MARK}{}{FROM}{}", hex::encode(key), hex::encode(from))
+}
+
+/// The public link a download came from.
+pub fn origin(url: &str) -> Option<Link> {
+    let (_, from) = url.split_once(MARK)?.1.split_once(FROM)?;
+    parse(&String::from_utf8(hex::decode(from).ok()?).ok()?)
+}
+
+/// A new address for a download whose old one ran out.
+pub async fn renewed(http: &reqwest::Client, url: &str) -> Result<String> {
+    let link = origin(url).ok_or_else(|| anyhow!("no MEGA link"))?;
+    let mut files = files(http, &link).await?;
+    if files.len() != 1 {
+        bail!("This MEGA link is gone or not public.");
+    }
+    Ok(files.remove(0).url)
 }
 
 /// The link's files with addresses that work for a few hours.
@@ -214,7 +237,7 @@ pub async fn files(http: &reqwest::Client, link: &Link) -> Result<Vec<File>> {
         return Ok(vec![File {
             name,
             size: r.get("s").and_then(Value::as_u64).unwrap_or(0),
-            url: marked(url, &key),
+            url: marked(url, &key, link, None),
         }]);
     }
     let mut out = Vec::new();
@@ -225,7 +248,7 @@ pub async fn files(http: &reqwest::Client, link: &Link) -> Result<Vec<File>> {
     for n in nodes.into_iter().take(200) {
         let r = call(http, json!({"a":"g","g":1,"ssl":2,"n":n.handle}), Some(&link.id)).await?;
         if let Some(url) = r.get("g").and_then(Value::as_str) {
-            out.push(File { name: n.name, size: n.size, url: marked(url, &n.key) });
+            out.push(File { name: n.name, size: n.size, url: marked(url, &n.key, link, Some(&n.handle)) });
         }
     }
     Ok(out)
@@ -233,7 +256,8 @@ pub async fn files(http: &reqwest::Client, link: &Link) -> Result<Vec<File>> {
 
 /// The key of a download that has to be decrypted.
 pub fn key_of(url: &str) -> Option<Vec<u8>> {
-    let key = hex::decode(url.split_once(MARK)?.1).ok()?;
+    let rest = url.split_once(MARK)?.1;
+    let key = hex::decode(rest.split_once(FROM).map_or(rest, |(k, _)| k)).ok()?;
     (key.len() == 32).then_some(key)
 }
 
@@ -378,7 +402,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("a.bin");
         std::fs::write(&p, &secret).unwrap();
-        let url = marked("https://x/dl", &key);
+        let link = parse("https://mega.nz/folder/f1#k1").unwrap();
+        let url = marked("https://x/dl", &key, &link, Some("n1"));
+        assert!(origin(&url).unwrap().only.as_deref() == Some("n1"));
+        assert!(key_of(&format!("https://x/dl{MARK}{}", hex::encode(&key))).as_ref() == Some(&key));
         finish(&p, &key_of(&url).unwrap()).unwrap();
         assert!(std::fs::read(&p).unwrap() == plain);
         secret[5] ^= 1;

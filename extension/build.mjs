@@ -10,6 +10,8 @@ import { crc32, deflateRawSync } from 'node:zlib';
 const root = dirname(fileURLToPath(import.meta.url));
 const dev = process.argv.includes('--dev');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+// One number for the app and its extension: the app tells an old extension by it.
+const version = JSON.parse(readFileSync(join(root, '..', 'app', 'package.json'), 'utf8')).version;
 const PUBLIC_KEY = readFileSync(join(root, 'keys', 'public-key.txt'), 'utf8').trim();
 
 export const CHROME_EXTENSION_ID = 'ganplfbheinlmencgkkpokflhghclndn';
@@ -21,7 +23,7 @@ const common = {
   name: '__MSG_extensionName__',
   default_locale: 'en',
   short_name: 'Dalw',
-  version: pkg.version,
+  version,
   homepage_url: 'https://dalw.khaledidrees.com/',
   author: 'Khaled Idrees',
   description: '__MSG_extensionDescription__',

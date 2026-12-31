@@ -915,16 +915,21 @@ fn extension(m: &Media) -> &'static str {
     found.or(asked).unwrap_or(if m.video { "mp4" } else { "jpg" })
 }
 
+/// A caption is not a path: "10/10" must not become "10".
+fn flat(title: &str) -> String {
+    title.replace(['/', '\\'], "-")
+}
+
 fn entries(posts: &[Post]) -> Vec<BatchEntry> {
     let mut used = HashSet::new();
     let mut out = Vec::new();
     for p in posts {
         for (i, m) in p.media.iter().enumerate() {
             let number = if p.media.len() > 1 { format!(" - {:02}", i + 1) } else { String::new() };
-            let mut name = sanitize_name(&format!("{}{number}.{}", p.title.trim_end_matches('.'), extension(m)));
+            let mut name = sanitize_name(&format!("{}{number}.{}", flat(p.title.trim_end_matches('.')), extension(m)));
             if !used.insert(name.to_lowercase()) {
                 let id = p.url.trim_end_matches('/').rsplit('/').next().unwrap_or("2");
-                name = sanitize_name(&format!("{}{number} ({id}).{}", p.title, extension(m)));
+                name = sanitize_name(&format!("{}{number} ({id}).{}", flat(&p.title), extension(m)));
                 used.insert(name.to_lowercase());
             }
             out.push(BatchEntry {
@@ -942,6 +947,10 @@ fn entries(posts: &[Post]) -> Vec<BatchEntry> {
 
 impl Core {
     /// The files behind a link that is a post, an album, a public account or a MEGA link.
+    pub(crate) async fn mega_address(&self, url: &str) -> Result<String> {
+        mega::renewed(&Reader(self).client("https://mega.nz", HONEST)?, url).await
+    }
+
     /// `Ok(None)`: nothing found here, the link takes its usual way.
     pub async fn social_entries(&self, link: &str) -> Result<Option<(String, Vec<BatchEntry>)>> {
         let Some(kind) = recognize(link) else {

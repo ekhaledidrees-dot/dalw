@@ -1,3 +1,4 @@
+import { reason } from "../lib/reason";
 import { useLayoutEffect, useRef, useState } from "react";
 import { RateField, Switch } from "../components/Controls";
 import { IconButton } from "../components/IconButton";
@@ -189,7 +190,7 @@ export default function DetailsWindow({ id, simple }: { id: string; simple?: boo
         {status === "failed" && item.error && (
           <div className="banner banner--danger">
             <Icon name="status-error" size={16} />
-            <span>{item.error}</span>
+            <span>{reason(item.error)}</span>
           </div>
         )}
       </div>

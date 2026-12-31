@@ -1,3 +1,4 @@
+import { reason } from "../lib/reason";
 import { useEffect, useState } from "react";
 import { TextField } from "../components/Controls";
 import { LogoMark } from "../components/LogoMark";
@@ -39,7 +40,7 @@ export default function AddUrlWindow() {
       else await api.addUrl({ url: url.trim(), username: auth ? user : undefined, password: auth ? pass : undefined });
       await win.close();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(reason(e instanceof Error ? e.message : String(e)));
     } finally {
       setBusy(false);
     }

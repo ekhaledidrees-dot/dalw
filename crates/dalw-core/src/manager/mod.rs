@@ -1360,6 +1360,45 @@ impl Core {
         }
     }
 
+    /// MEGA's addresses work for a few hours only: a file that stopped for that gets a new one
+    /// and goes on from where it was. Once in ten minutes for each file, so a file MEGA really
+    /// refuses still ends.
+    async fn mega_renewed(&self, id: &str) -> bool {
+        static LAST: std::sync::LazyLock<Mutex<HashMap<String, std::time::Instant>>> =
+            std::sync::LazyLock::new(Default::default);
+        let Some(item) = self.item(id) else {
+            return false;
+        };
+        let expired = item
+            .error
+            .as_deref()
+            .is_some_and(|e| ["expired", "HTTP 403", "HTTP 404", "web page"].iter().any(|t| e.contains(t)));
+        if !expired || crate::mega::origin(&item.url).is_none() {
+            return false;
+        }
+        {
+            let mut last = LAST.lock();
+            if last.get(id).is_some_and(|t| t.elapsed() < Duration::from_secs(600)) {
+                return false;
+            }
+            last.insert(id.to_string(), std::time::Instant::now());
+        }
+        match self.mega_address(&item.url).await {
+            Ok(url) => {
+                self.with_item(id, |i| {
+                    i.url = url;
+                    i.final_url = None;
+                    i.error = None;
+                });
+                self.start_item(id).is_ok()
+            }
+            Err(e) => {
+                tracing::warn!("MEGA address: {e:#}");
+                false
+            }
+        }
+    }
+
     async fn handle_outcome(&self, mut outcome: JobOutcome) {
         let id = outcome.id.clone();
         // A job can end before `start_item` has put it on the list.
@@ -1520,6 +1559,9 @@ impl Core {
             }
             jobs::JobResult::Cancelled => self.note_ended(false),
             jobs::JobResult::Failed { .. } => {
+                if self.mega_renewed(&id).await {
+                    return;
+                }
                 let item = self.with_item(&id, |i| i.clone());
                 if let Some(item) = item {
                     let s = self.settings();

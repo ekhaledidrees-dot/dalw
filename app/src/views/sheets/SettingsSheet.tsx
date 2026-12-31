@@ -1301,9 +1301,7 @@ function BrowserIntegration() {
           </b>
           <div className="t-small">
             {status?.extensionOutdated
-              ? status.extensionInstallType === "development"
-                ? t("This one was added by hand and doesn't update by itself. Dalw's extension is now in the Chrome Web Store: remove this one and add it from the store (steps below).")
-                : t("Browsers don't reload an unpacked extension's files by themselves. Click ↻ Reload next to Dalw on the extensions page, or restart the browser; if it stays old, remove it and load it again from the folder below.")
+              ? t("Browsers don't reload an unpacked extension's files by themselves. Click ↻ Reload next to Dalw on the extensions page, or restart the browser; if it stays old, remove it and load it again from the folder below.")
               : status?.lastSeen
                 ? (
                     <span data-tip={t("{date} · The extension checks in about once a minute while the browser is open, also when nothing is downloading.", { date: formatDate(status.lastSeen) })}>

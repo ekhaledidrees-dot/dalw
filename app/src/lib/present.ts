@@ -1,5 +1,6 @@
 // Pure presentation helpers: how an item's state, type and numbers are shown.
 
+import { reason } from "./reason";
 import type { IconName } from "../design/icons/names";
 import { fileExtension, formatBytes, hostOf, percent } from "./format";
 import { t, tk } from "./i18n";
@@ -35,9 +36,9 @@ export function statusView(item: DownloadItem, progress?: Progress | null): Stat
   const base = STATUS[status] ?? STATUS.idle;
   const label = t(base.label);
   let detail = label;
-  if (status === "failed" && item.error) detail = item.error;
-  else if (status === "processing" && progress?.detail) detail = progress.detail;
-  else if (status === "retrying" && progress?.detail) detail = progress.detail;
+  if (status === "failed" && item.error) detail = reason(item.error);
+  else if (status === "processing" && progress?.detail) detail = reason(progress.detail);
+  else if (status === "retrying" && progress?.detail) detail = reason(progress.detail);
   else if (status === "connecting") detail = t("Connecting…");
   return { ...base, label, detail };
 }

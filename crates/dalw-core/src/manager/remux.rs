@@ -24,7 +24,9 @@ pub(super) fn format(path: &Path, video: &Video) -> Option<&'static str> {
 /// MP4. A download still being fetched has its data in a `.dalwpart` file, not under its name.
 pub(super) fn was_cut_short(item: &super::DownloadItem, video: &Video) -> bool {
     let path = item.path();
-    item.resume.is_none()
+    // A MEGA file under its name may still be encrypted.
+    crate::mega::key_of(&item.url).is_none()
+        && item.resume.is_none()
         && item.kind != ItemKind::Torrent
         && format(&path, video).is_some()
         && item.size.is_some_and(|s| s > 0 && s == item.downloaded)

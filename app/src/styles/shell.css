@@ -408,5 +408,8 @@ html[data-window="main"][data-maximized] { --win-radius: 0px; }
 /* Sizes, speeds and times ("4.7 GB / 6.2 GB") read left to right; so do file names, cut at their end. */
 [dir="rtl"] :is(.num, .tnum, .prog__top > span, .kv__v) { unicode-bidi: plaintext; }
 [dir="rtl"] :is(.name__t, .name__m) { direction: ltr; text-align: right; }
+/* Ranges, code and addresses stay in their own order. */
+[dir="rtl"] :is(.lane:not(.lane--peer) .lane__range, .lane__speed, pre, code) { direction: ltr; unicode-bidi: isolate; }
+[dir="rtl"] pre { text-align: left; }
 /* Charts and the file map run left to right (time, position in the file). */
 .chart, .segbar { direction: ltr; }

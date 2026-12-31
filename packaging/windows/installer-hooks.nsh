@@ -61,6 +61,16 @@ ShowInstDetails show
   WriteRegStr HKCU "Software\RegisteredApplications" "Dalw" "Software\Dalw\Capabilities"
 !macroend
 
+; "Delete the application data": the history, settings and downloaded tools live in %APPDATA%\Dalw.
+; Never during an update. The user's downloaded files are elsewhere and stay.
+!macro NSIS_HOOK_POSTUNINSTALL
+  ${If} $DeleteAppDataCheckboxState = 1
+  ${AndIf} $UpdateMode <> 1
+    SetShellVarContext current
+    RmDir /r "$APPDATA\Dalw"
+  ${EndIf}
+!macroend
+
 !macro NSIS_HOOK_PREUNINSTALL
   DetailPrint "Removing browser integration..."
   nsExec::ExecToLog '"$INSTDIR\dalw-native-host.exe" unregister'
