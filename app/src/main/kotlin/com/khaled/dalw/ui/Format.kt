@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.webkit.MimeTypeMap
-import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
@@ -131,11 +130,11 @@ private fun shareFiles(c: Context, files: List<String>) {
 }
 
 private fun launch(c: Context, intent: Intent?) {
-    if (intent == null) return Toast.makeText(c, R.string.file_missing, Toast.LENGTH_SHORT).show()
+    if (intent == null) return c.say(R.string.file_missing)
     try {
         c.startActivity(intent)
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(c, R.string.no_app, Toast.LENGTH_SHORT).show()
+        c.say(R.string.no_app)
     }
 }
 

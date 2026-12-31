@@ -100,7 +100,7 @@ class DownloadService : Service() {
         val waiting = items.count { it.state == State.QUEUED }
         val b = NotificationCompat.Builder(this, CHANNEL_ACTIVE)
             .setSmallIcon(R.drawable.ic_download)
-            .setColor(getColor(R.color.brand))
+            .setColor(ContextCompat.getColor(this, R.color.brand))
             // مجموعة مستقلة: لا يدفنه ما اكتمل تحته.
             .setGroup("active").setSortKey("0")
             .setOngoing(true)
@@ -135,7 +135,7 @@ class DownloadService : Service() {
         val tap = target?.let { PendingIntent.getActivity(this, item.id.toInt(), it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) } ?: open(this)
         val n = NotificationCompat.Builder(this, CHANNEL_DONE)
             .setSmallIcon(if (ok) R.drawable.ic_check else R.drawable.ic_close)
-            .setColor(getColor(R.color.brand))
+            .setColor(ContextCompat.getColor(this, R.color.brand))
             .setContentTitle(isolated(item.label))
             .setContentText(text)
             .setGroup("done").setSortKey("1")

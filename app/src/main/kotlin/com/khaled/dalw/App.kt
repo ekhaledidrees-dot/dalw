@@ -10,6 +10,9 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.os.Build
+import androidx.core.app.AlarmManagerCompat
 import androidx.core.content.getSystemService
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -25,7 +28,6 @@ import com.khaled.dalw.data.Cookies
 import com.khaled.dalw.data.Downloads
 import com.khaled.dalw.data.Engine
 import com.khaled.dalw.data.Feedback
-import com.khaled.dalw.data.Updates
 import com.khaled.dalw.data.ItemDb
 import com.khaled.dalw.data.Net
 import com.khaled.dalw.data.Prefs
@@ -34,6 +36,9 @@ import com.khaled.dalw.data.Runner
 import com.khaled.dalw.data.Storage
 import com.khaled.dalw.data.Tally
 import com.khaled.dalw.data.Tongue
+import com.khaled.dalw.data.Updates
+import com.khaled.dalw.data.modernRoots
+import java.net.Inet4Address
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -43,7 +48,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
-import java.net.Inet4Address
 import okhttp3.Dns
 import okhttp3.OkHttpClient
 
@@ -95,7 +99,7 @@ class App : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         prefs = Prefs(this)
         cookies = Cookies()
-        http = OkHttpClient.Builder()
+        http = OkHttpClient.Builder().modernRoots(this)
             .dispatcher(Dispatcher().apply { maxRequests = 128; maxRequestsPerHost = 64 })
             .connectionPool(ConnectionPool(32, 1, TimeUnit.MINUTES))
             .connectTimeout(15, TimeUnit.SECONDS)
@@ -131,7 +135,8 @@ class App : Application(), SingletonImageLoader.Factory {
 
     private fun wakeIn(minutes: Long) {
         val tap = PendingIntent.getBroadcast(this, 0, Intent(this, WakeReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        getSystemService<AlarmManager>()?.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + minutes * 60_000, tap)
+        val at = System.currentTimeMillis() + minutes * 60_000
+        getSystemService<AlarmManager>()?.let { AlarmManagerCompat.setAndAllowWhileIdle(it, AlarmManager.RTC_WAKEUP, at, tap) }
     }
 
     /** المواقع تتغير كل أسبوع تقريبًا، ومحرك قديم يعني روابط لا تعمل. التحديث صامت وعلى الواي فاي فقط. */
@@ -144,9 +149,19 @@ class App : Application(), SingletonImageLoader.Factory {
         runCatching { engine.update() }.onSuccess { prefs.update { it.copy(engineCheck = System.currentTimeMillis()) } }
     }
 
+    /** أندرويد 5 لا يعرف «الشبكة الحالية»: نأخذ شبكة VPN إن وُجدت، ثم التي نوعها نوع الاتصال القائم. */
+    @Suppress("DEPRECATION")
+    private fun active(manager: ConnectivityManager): Network? {
+        if (Build.VERSION.SDK_INT >= 23) return manager.activeNetwork
+        val now = manager.activeNetworkInfo?.takeIf { it.isConnected } ?: return null
+        val all = manager.allNetworks
+        return all.firstOrNull { manager.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }
+            ?: all.firstOrNull { manager.getNetworkInfo(it)?.type == now.type }
+    }
+
     private fun network(): Net {
         val manager = getSystemService<ConnectivityManager>() ?: return Net.FREE
-        val caps = manager.getNetworkCapabilities(manager.activeNetwork) ?: return Net.NONE
+        val caps = manager.getNetworkCapabilities(active(manager)) ?: return Net.NONE
         return kind(caps)
     }
 
@@ -168,14 +183,14 @@ class App : Application(), SingletonImageLoader.Factory {
 
     fun onVpn(): Boolean {
         val manager = getSystemService<ConnectivityManager>() ?: return false
-        return manager.getNetworkCapabilities(manager.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+        return manager.getNetworkCapabilities(active(manager))?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
     }
 
     /** معظم خدمات VPN تمرّر IPv4 وحده. */
     private fun vpnWithoutIpv6(): Boolean {
         val manager = getSystemService<ConnectivityManager>() ?: return false
         if (!onVpn()) return false
-        val links = manager.getLinkProperties(manager.activeNetwork)?.linkAddresses?.map { it.address } ?: return false
+        val links = manager.getLinkProperties(active(manager))?.linkAddresses?.map { it.address } ?: return false
         return links.any { it is Inet4Address } && links.none { it is java.net.Inet6Address && !it.isLinkLocalAddress }
     }
 
@@ -184,21 +199,29 @@ class App : Application(), SingletonImageLoader.Factory {
     private fun watchNetwork() {
         val manager = getSystemService<ConnectivityManager>() ?: return downloads.network(Net.FREE)
         downloads.network(network())
-        manager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+        val watch = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 route.reset()
                 analyzer.networkChanged()
                 // الفحص الآن حتى لا ينتظره أول رابط.
                 if (tally.told) scope.launch { route.check() }
+                // قبل أندرويد 8 قد لا يصل خبر الخصائص بعد هذا، فيبقى الطابور ينتظر شبكة موجودة.
+                if (Build.VERSION.SDK_INT < 26) {
+                    tunnel = onVpn()
+                    downloads.network(network())
+                }
             }
 
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                tunnel = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-                downloads.network(kind(caps))
+                // قبل أندرويد 7 تصل أخبار كل الشبكات لا الحالية وحدها.
+                tunnel = if (Build.VERSION.SDK_INT >= 24) caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) else onVpn()
+                downloads.network(if (Build.VERSION.SDK_INT >= 24) kind(caps) else network())
             }
 
-            override fun onLost(network: Network) = downloads.network(Net.NONE)
-        })
+            override fun onLost(network: Network) = downloads.network(if (Build.VERSION.SDK_INT >= 24) Net.NONE else network())
+        }
+        if (Build.VERSION.SDK_INT >= 24) manager.registerDefaultNetworkCallback(watch)
+        else manager.registerNetworkCallback(NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), watch)
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)

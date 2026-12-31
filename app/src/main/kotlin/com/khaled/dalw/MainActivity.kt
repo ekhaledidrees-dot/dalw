@@ -14,7 +14,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.textclassifier.TextClassifier
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -81,6 +80,7 @@ import com.khaled.dalw.data.isOfficial
 import com.khaled.dalw.ui.SettingsScreen
 import com.khaled.dalw.ui.open
 import com.khaled.dalw.ui.share
+import com.khaled.dalw.ui.say
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -185,7 +185,8 @@ class MainActivity : ComponentActivity() {
         // نتيجة الفحص التي نسخها دلو نفسه.
         if (!about.hasMimeType("text/*") || about.label == "dalw") return null
         val seen = getSharedPreferences("clip", Context.MODE_PRIVATE)
-        val stamp = about.timestamp
+        // قبل أندرويد 8 لا وقت للحافظة، فنميّز المنسوخ بمحتواه.
+        val stamp = if (Build.VERSION.SDK_INT >= 26) about.timestamp else clipboard().hashCode().toLong()
         if (stamp == seen.getLong("at", -1)) return null
         if (Build.VERSION.SDK_INT >= 31 && about.classificationStatus == ClipDescription.CLASSIFICATION_COMPLETE &&
             about.getConfidenceScore(TextClassifier.TYPE_URL) < 0.5f
@@ -399,7 +400,7 @@ class MainActivity : ComponentActivity() {
                 onAdded = {
                     model.add.close()
                     permissions()
-                    if (screen == Screen.BROWSER) Toast.makeText(this, R.string.started, Toast.LENGTH_SHORT).show()
+                    if (screen == Screen.BROWSER) this.say(R.string.started)
                 },
             )
         }
@@ -439,7 +440,7 @@ class ShareActivity : ComponentActivity() {
                     model.add, adding, settings.quality, settings.smallFiles, { v -> dalw.prefs.update { it.copy(smallFiles = v) } }, onClose = ::finish,
                     onBrowse = { startActivity(MainActivity.browse(this, it)); finish() },
                     onAdded = {
-                        Toast.makeText(this, R.string.started, Toast.LENGTH_SHORT).show()
+                        this.say(R.string.started)
                         // من يستعمل المشاركة وحدها يحتاج إذن الإشعار ليرى اكتمال التنزيل.
                         leave()
                     },
@@ -484,7 +485,7 @@ class ShareActivity : ComponentActivity() {
         val data = intent.data
         if (intent.action == Intent.ACTION_VIEW && data != null && (data.scheme == "content" || data.scheme == "file")) {
             lifecycleScope.launch { copyTorrent(this@ShareActivity, data)?.let(model.add::submit) ?: run {
-                Toast.makeText(this@ShareActivity, R.string.trouble_unsupported, Toast.LENGTH_LONG).show()
+                this@ShareActivity.say(R.string.trouble_unsupported, long = true)
                 finish()
             } }
             return

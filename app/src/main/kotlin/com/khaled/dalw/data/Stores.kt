@@ -78,6 +78,8 @@ class Storage(private val context: Context) {
     @Synchronized
     fun publish(source: File, name: String): File {
         folder.mkdirs()
+        // مجلد لم يُنشأ مساحته صفر، فيظهر الخطأ كأن الذاكرة ممتلئة.
+        if (!folder.isDirectory) throw IOException("no folder")
         val ext = extOf(name)
         val base = safeName(if (ext.isEmpty()) name else name.dropLast(ext.length + 1))
         var n = 1

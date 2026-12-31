@@ -1,8 +1,6 @@
 // © 2026 Khaled Idrees (خالد ادريس) · https://khaledidrees.com · SPDX-License-Identifier: GPL-3.0-only
 package com.khaled.dalw.data
 
-import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.job.JobInfo
@@ -12,7 +10,11 @@ import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import androidx.core.app.NotificationChannelCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
 import androidx.core.content.edit
 import androidx.core.content.getSystemService
@@ -24,8 +26,8 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -85,7 +87,7 @@ class Updates(private val context: Context, http: OkHttpClient) {
                 // بلا شبكة: نكتفي بما عرفناه سابقًا.
             }
         }
-        val release = store.getString("latest", null)?.let { newerRelease(it, BuildConfig.VERSION_CODE, Build.SUPPORTED_ABIS.toList()) }
+        val release = store.getString("latest", null)?.let { newerRelease(it, BuildConfig.VERSION_CODE, if (BuildConfig.LEGACY) listOf("armeabi-v7a") else Build.SUPPORTED_ABIS.toList()) }
         // «لاحقًا» تؤجل أسبوعًا.
         found.value = release?.takeIf { now - store.getLong("laterAt", 0) >= WEEK }
         release
@@ -99,7 +101,9 @@ class Updates(private val context: Context, http: OkHttpClient) {
     /** ينزّل الملف ويطابق بصمته، ثم يفتح مثبّت النظام. يعيد false عند أي فشل. */
     suspend fun install(release: Release, show: (Int) -> Unit = {}): Boolean = withContext(Dispatchers.IO) {
         try {
-            val file = File(context.cacheDir, "update").apply { mkdirs() }.resolve("dalw.apk")
+            // مثبّت أندرويد 6 فأقل لا يفتح إلا ملفًا في مكان يراه.
+            val plain = Build.VERSION.SDK_INT < 24
+            val file = File(if (plain) context.externalCacheDir ?: context.cacheDir else context.cacheDir, "update").apply { mkdirs() }.resolve("dalw.apk")
             val digest = MessageDigest.getInstance("SHA-256")
             client.newCall(Request.Builder().url(release.url).build()).execute().use { response ->
                 if (!response.isSuccessful) return@withContext false
@@ -125,7 +129,7 @@ class Updates(private val context: Context, http: OkHttpClient) {
                 file.delete()
                 return@withContext false
             }
-            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+            val uri = if (plain) Uri.fromFile(file) else FileProvider.getUriForFile(context, "${context.packageName}.files", file)
             val open = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             ensureActive()
@@ -143,13 +147,13 @@ class Updates(private val context: Context, http: OkHttpClient) {
     /** تذكير مرة في الأسبوع ما دام التطبيق قديمًا، مهما كثرت الإصدارات. */
     fun announce(release: Release) {
         if (System.currentTimeMillis() - store.getLong("announcedAt", 0) < WEEK) return
-        val manager = context.getSystemService<NotificationManager>() ?: return
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.channel_update), NotificationManager.IMPORTANCE_DEFAULT))
+        val manager = NotificationManagerCompat.from(context)
+        manager.createNotificationChannel(NotificationChannelCompat.Builder(CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT).setName(context.getString(R.string.channel_update)).build())
         if (!manager.areNotificationsEnabled()) return
         val tap = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        manager.notify(
+        context.getSystemService<NotificationManager>()?.notify(
             NOTICE,
-            Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_download)
+            NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_download)
                 .setContentTitle(context.getString(R.string.update_title, release.name))
                 .setContentText(context.getString(R.string.update_fixed))
                 .setContentIntent(tap).setAutoCancel(true).build(),
@@ -160,7 +164,7 @@ class Updates(private val context: Context, http: OkHttpClient) {
     /** فحص يومي ولو لم يُفتح التطبيق. */
     fun schedule() {
         val scheduler = context.getSystemService<JobScheduler>() ?: return
-        if (scheduler.getPendingJob(JOB) != null) return
+        if (scheduler.allPendingJobs.any { it.id == JOB }) return
         scheduler.schedule(
             JobInfo.Builder(JOB, ComponentName(context, UpdateJob::class.java))
                 .setPeriodic(24 * 3600_000L).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).build(),

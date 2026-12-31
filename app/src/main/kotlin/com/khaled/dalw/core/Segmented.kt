@@ -5,6 +5,7 @@ import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
@@ -92,7 +93,7 @@ private fun Response.strongTag(): String? = header("ETag")?.takeIf { !it.startsW
 
 /** ينفّذ كتلة فيها اتصالات حاجبة، ويقطعها فورًا عند الإلغاء بدل انتظار المهلة. */
 private suspend fun <T> cancellable(block: suspend CoroutineScope.(track: (Call) -> Unit) -> T): T = coroutineScope {
-    val calls = ConcurrentHashMap.newKeySet<Call>()
+    val calls = Collections.newSetFromMap(ConcurrentHashMap<Call, Boolean>())
     // يبدأ حتما: إلغاء يسبق أول تشغيل كان سيترك الاتصالات مفتوحة.
     @OptIn(DelicateCoroutinesApi::class)
     val watcher = launch(Dispatchers.Default, CoroutineStart.ATOMIC) {

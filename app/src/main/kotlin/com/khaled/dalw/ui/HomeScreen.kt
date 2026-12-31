@@ -36,7 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
@@ -397,7 +396,7 @@ private fun ItemMenu(item: Item, on: HomeActions, onPick: () -> Unit, onErase: (
         TrimDialog(item.files[0], onCut = { from, to -> onClose(); on.trim(item, from, to) }, onClose = onClose)
         return
     }
-    ModalBottomSheet(onClose, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Sheet(onClose) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp)) {
             Text(
                 neat(item.label), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = leading(),

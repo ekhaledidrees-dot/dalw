@@ -152,6 +152,7 @@
         <!-- زر في الإعدادات السريعة: انسخ الرابط واسحب الستارة واضغط. -->
         <service
             android:name=".PasteTile"
+            tools:targetApi="24"
             android:exported="true"
             android:icon="@drawable/ic_download"
             android:label="@string/tile_label"

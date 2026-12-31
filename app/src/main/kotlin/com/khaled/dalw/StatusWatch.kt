@@ -86,7 +86,7 @@ class StatusWatch : Service() {
         val stop = PendingIntent.getService(this, 3, Intent(this, StatusWatch::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_status)
-            .setColor(getColor(R.color.brand))
+            .setColor(ContextCompat.getColor(this, R.color.brand))
             .setContentTitle(if (count == 0) getString(R.string.status_watching) else getString(R.string.status_found, "$count"))
             .setContentText(part?.let { getString(R.string.status_coming, "$it") })
             .setProgress(if (part == null) 0 else 100, part ?: 0, false)

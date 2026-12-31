@@ -14,6 +14,14 @@ okhttp = "5.5.1"
 coil = "3.7.0"
 xz = "1.10"
 media3 = "1.11.2"
+desugar = "2.1.5"
+# نسخة الهواتف القديمة: آخر إصدارات تدعم أندرويد 5 (API 21). لا ترفعها.
+old-composeBom = "2025.11.01"
+old-activity = "1.11.0"
+old-lifecycle = "2.9.4"
+old-core = "1.17.0"
+old-coil = "3.4.0"
+old-media3 = "1.8.0"
 
 [libraries]
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
@@ -38,6 +46,8 @@ xz = { module = "org.tukaani:xz", version.ref = "xz" }
 media3-transformer = { module = "androidx.media3:media3-transformer", version.ref = "media3" }
 media3-effect = { module = "androidx.media3:media3-effect", version.ref = "media3" }
 media3-common = { module = "androidx.media3:media3-common", version.ref = "media3" }
+
+desugar = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugar" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

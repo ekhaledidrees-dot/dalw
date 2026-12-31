@@ -6,8 +6,8 @@
 
 ## التنزيل
 
-- الهواتف الحديثة: [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.6.1.apk)
-- الهواتف القديمة (32 بت): [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.6.1-old-phones.apk)
+- الهواتف الحديثة: [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.6.2.apk)
+- الهواتف القديمة (أندرويد 5 فأحدث): [تنزيل APK](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.6.2-old-phones.apk)
 - موقع التطبيق: https://dalw.khaledidrees.com/
 
 النسخة الإنجليزية من الموقع: https://dalw.khaledidrees.com/en/

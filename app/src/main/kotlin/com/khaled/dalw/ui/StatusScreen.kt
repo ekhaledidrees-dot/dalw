@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -169,14 +168,14 @@ fun StatusScreen(onBack: () -> Unit) {
     val denied = stringResource(R.string.storage_needed)
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) {
-            Toast.makeText(context, pressed, Toast.LENGTH_LONG).show()
+            context.say(pressed, long = true)
             return@rememberLauncherForActivityResult
         }
         if (Statuses.keep(context, uri)) {
             tree = uri
             missing = Statuses.missing(context)
             notify()
-        } else Toast.makeText(context, wrong, Toast.LENGTH_LONG).show()
+        } else context.say(wrong, long = true)
     }
     /** الحفظ على عمر التطبيق: من يخرج من الشاشة لا يقطع ما طلبه. */
     fun save(all: List<Status>) {
@@ -190,7 +189,7 @@ fun StatusScreen(onBack: () -> Unit) {
             saving = saving - fresh.map { it.uri }.toSet()
             saved = saved + done
             if (done.isEmpty()) {
-                Toast.makeText(context, failed, Toast.LENGTH_SHORT).show()
+                context.say(failed)
                 return@launch
             }
             val text = if (done.size == fresh.size) (if (done.size == 1) kept else app.getString(R.string.status_saved_all, "${done.size}")) else app.getString(R.string.status_saved_some, "${done.size}", "${fresh.size}")
@@ -202,7 +201,7 @@ fun StatusScreen(onBack: () -> Unit) {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         allowed = old && it
         // ما طلبه المستخدم قبل الإذن يكتمل بعده.
-        if (it) save(waiting) else Toast.makeText(context, denied, Toast.LENGTH_LONG).show()
+        if (it) save(waiting) else context.say(denied, long = true)
         waiting = emptyList()
     }
     fun want(s: List<Status>) {
@@ -223,7 +222,7 @@ fun StatusScreen(onBack: () -> Unit) {
     fun allow() {
         // من رفض الإذن نهائيًا يبقى أمامه اختيار المجلد.
         if (old && !allowed && !refused) read.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-        else runCatching { pick.launch(Statuses.start(context)) }.recoverCatching { pick.launch(null) }.onFailure { Toast.makeText(context, failed, Toast.LENGTH_LONG).show() }
+        else runCatching { pick.launch(Statuses.start(context)) }.recoverCatching { pick.launch(null) }.onFailure { context.say(failed, long = true) }
     }
     /** ينسخ أين كتب واتساب خلال الساعة الأخيرة، ثم يفتح المشاركة ليرسله المستخدم. */
     fun inspect() {
@@ -311,7 +310,7 @@ fun StatusScreen(onBack: () -> Unit) {
                     val label = stringResource(if (done) R.string.open else R.string.download)
                     if (s.part < 100) {
                         Coming(s) {
-                            Toast.makeText(context, R.string.status_watch_all, Toast.LENGTH_LONG).show()
+                            context.say(R.string.status_watch_all, long = true)
                             apps.firstOrNull { (app, _) -> "/$app/" in Uri.decode(s.uri.toString()) }?.let { go(it.second) }
                         }
                         return@items

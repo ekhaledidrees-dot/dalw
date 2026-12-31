@@ -107,6 +107,10 @@ fun BrowserScreen(start: String?, onClose: () -> Unit, onDownload: (url: String,
                     // روابط فتح التطبيقات intent:// وmarket:// تُهمل ونبقى في الصفحة.
                     request.url.scheme !in setOf("http", "https")
 
+                @Deprecated("أندرويد 5 و6 يناديان هذه وحدها")
+                override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean =
+                    url.substringBefore(':').lowercase() !in setOf("http", "https")
+
                 override fun onPageStarted(view: WebView, address: String, icon: Bitmap?) {
                     found.clear()
                 }
@@ -123,7 +127,7 @@ fun BrowserScreen(start: String?, onClose: () -> Unit, onDownload: (url: String,
 
                 override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                     // صفحة ثقيلة أسقطت محرك العرض: نغلق المتصفح وحده وتبقى التنزيلات.
-                    android.widget.Toast.makeText(view.context, com.khaled.dalw.R.string.browser_closed, android.widget.Toast.LENGTH_LONG).show()
+                    view.context.say(com.khaled.dalw.R.string.browser_closed, long = true)
                     closed()
                     return true
                 }

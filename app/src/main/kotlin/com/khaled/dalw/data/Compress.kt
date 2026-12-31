@@ -13,7 +13,6 @@ import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
-import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
@@ -72,7 +71,7 @@ suspend fun hardwareCompress(context: Context, input: File, output: File, shape:
         // لا نكبّر فيديو أصغر من المطلوب.
         val effects: List<Effect> = if (shape.shortSide > res) listOf(Presentation.createForShortSide(res)) else emptyList()
         val item = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(input))).setEffects(Effects(emptyList(), effects)).build()
-        val sequence = if (shape.audio) EditedMediaItemSequence.withAudioAndVideoFrom(listOf(item)) else EditedMediaItemSequence.withVideoFrom(listOf(item))
+        val sequence = sequence(item, shape.audio)
         try {
             transformer.start(Composition.Builder(sequence).setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL).build(), output.path)
             val progress = ProgressHolder()

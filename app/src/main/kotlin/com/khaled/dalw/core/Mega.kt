@@ -2,10 +2,10 @@
 package com.khaled.dalw.core
 
 import java.io.InputStream
-import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import okio.ByteString.Companion.decodeBase64
 
 /** رابط ميغا عام: ملف أو مجلد. مفتاح فك التشفير في الرابط نفسه. */
 data class MegaLink(val folder: Boolean, val id: String, val key: String, val only: String? = null)
@@ -20,7 +20,7 @@ fun megaLink(url: String): MegaLink? {
 }
 
 object MegaCrypto {
-    fun decode(text: String): ByteArray = Base64.getUrlDecoder().decode(text.replace(",", "").trimEnd('='))
+    fun decode(text: String): ByteArray = (text.replace(",", "").trimEnd('=').decodeBase64() ?: throw IllegalArgumentException("base64")).toByteArray()
 
     private fun aes(key: ByteArray, mode: Int, transform: String, iv: ByteArray? = null): Cipher = Cipher.getInstance(transform).apply {
         if (iv == null) init(mode, SecretKeySpec(key, "AES")) else init(mode, SecretKeySpec(key, "AES"), IvParameterSpec(iv))

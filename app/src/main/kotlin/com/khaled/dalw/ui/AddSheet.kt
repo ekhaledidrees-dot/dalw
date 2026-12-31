@@ -3,14 +3,6 @@ package com.khaled.dalw.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.runtime.rememberCoroutineScope
-import com.khaled.dalw.copyTorrent
-import com.khaled.dalw.core.Part
-import com.khaled.dalw.data.Bundle
-import com.khaled.dalw.data.isTorrent
-import kotlinx.coroutines.launch
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,8 +26,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -49,19 +43,18 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,21 +80,27 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.os.ConfigurationCompat
 import coil3.compose.AsyncImage
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import coil3.video.VideoFrameDecoder
 import com.khaled.dalw.R
+import com.khaled.dalw.copyTorrent
 import com.khaled.dalw.core.Album
 import com.khaled.dalw.core.Entry
 import com.khaled.dalw.core.Kind
 import com.khaled.dalw.core.MediaInfo
+import com.khaled.dalw.core.Part
 import com.khaled.dalw.core.Pic
-import com.khaled.dalw.core.Trouble
 import com.khaled.dalw.core.Sub
+import com.khaled.dalw.core.Trouble
+import com.khaled.dalw.data.Bundle
 import com.khaled.dalw.data.FileInfo
+import com.khaled.dalw.data.isTorrent
 import com.khaled.dalw.data.searchWords
+import kotlinx.coroutines.launch
 
 /** قائمة الجودات حين لا نعرف صيغ كل فيديو بعد: قوائم التشغيل والروابط المتعددة. */
 val CAPS = listOf(0, 1080, 720, 480, 360)
@@ -109,11 +108,10 @@ val CAPS = listOf(0, 1080, 720, 480, 360)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddSheet(add: AddFlow, state: AddState, preferred: Int, small: Boolean, onSmall: (Boolean) -> Unit, onClose: () -> Unit, onBrowse: (String) -> Unit, onAdded: (Int) -> Unit) {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     fun enqueue(n: Int) {
         if (n > 0) onAdded(n)
     }
-    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Sheet(onClose) {
         Column(Modifier.fillMaxWidth().animateContentSize().navigationBarsPadding()) {
             when (state) {
                 AddState.Closed -> Unit
@@ -327,7 +325,7 @@ private fun ColumnScope.MediaView(
 
 @Composable
 private fun Subtitles(subs: List<Sub>, chosen: String?, onPick: (String?) -> Unit) {
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0]
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.subtitles), style = MaterialTheme.typography.bodyMedium)
         FilterChip(chosen == null, { onPick(null) }, { Text(stringResource(R.string.none)) })

@@ -14,11 +14,16 @@ if (!defined('ABSPATH')) {
 
 /** أقصى عدد لمستخدمين جدد في اليوم: يحمي قاعدة البيانات من إغراق متعمّد. */
 const DALW_NEW_PER_DAY = 5000;
-const DALW_MAX_COUNT = 1000000;
+const DALW_MAX_COUNT = 20000;
+/** أقصى زيادة لكل نوع في الإرسال الواحد، وما زاد يُحسب في الإرسال التالي. */
+const DALW_MAX_GROWTH = 3000;
+/** فيديوهات أكثر من هذا يجب أن يكون لها حجم: ميغا واحد لكل 20 فيديو على الأقل. */
+const DALW_FREE_VIDEOS = 1000;
+const DALW_FIRST_VERSION = '1.4.0';
 const DALW_KINDS = array('videos', 'images', 'audios', 'files');
 /** مجموع الحجم والمدة: لا ترسلهما النسخ الأقدم من 1.5.5. */
 const DALW_SUMS = array('mb', 'minutes');
-const DALW_MAX_SUM = 1000000000;
+const DALW_MAX_SUM = 5000000;
 
 function dalw_table() {
     global $wpdb;
@@ -50,6 +55,41 @@ add_action('init', function () {
     update_option('dalw_stats_db', '2');
 });
 
+/** رقم الإصدار بلا لاحقة (1.6.2-beta تصير 1.6.2)، أو نص فارغ إن لم يكن بين أول إصدار والإصدار الفرعي الذي يلي الحالي. */
+function dalw_version_core($version) {
+    if (!preg_match('/^(\d{1,3}\.\d{1,3}\.\d{1,3})(?:-[0-9a-z.\-]+)?$/D', (string) $version, $m)) {
+        return '';
+    }
+    $last = explode('.', defined('DALW_APP_VERSION') ? DALW_APP_VERSION : '1.99.0');
+    // إصدار فرعي تالٍ مقبول، حتى لا تُرفض نسخة نُشرت قبل تحديث الموقع.
+    $last[1]++;
+    $last[2] = 99;
+    return version_compare($m[1], DALW_FIRST_VERSION, '>=') && version_compare($m[1], implode('.', $last), '<=') ? $m[1] : '';
+}
+
+/** النسخ التي ترسل الحجم. */
+function dalw_sends_size($version) {
+    $core = dalw_version_core($version);
+    return $core !== '' && version_compare($core, '1.5.5', '>=');
+}
+
+/** شرط السجلات السليمة: القاعدة نفسها التي يفحص بها dalw_ping كل إرسال. لا يُحذف شيء. */
+function dalw_where() {
+    global $wpdb;
+    $quote = function ($list) use ($wpdb) {
+        return $list ? $wpdb->prepare(implode(',', array_fill(0, count($list), '%s')), array_values($list)) : "''";
+    };
+    $good = array_filter($wpdb->get_col('SELECT DISTINCT version FROM ' . dalw_table()), 'dalw_version_core');
+    $where = 'version IN (' . $quote($good) . ')';
+    foreach (DALW_KINDS as $kind) {
+        $where .= " AND $kind <= " . DALW_MAX_COUNT;
+    }
+    foreach (DALW_SUMS as $kind) {
+        $where .= " AND $kind <= " . DALW_MAX_SUM;
+    }
+    return '(' . $where . ' AND NOT (videos > ' . DALW_FREE_VIDEOS . ' AND mb * 20 < videos AND version IN (' . $quote(array_filter($good, 'dalw_sends_size')) . ')))';
+}
+
 add_action('rest_api_init', function () {
     register_rest_route('dalw/v1', '/ping', array(
         'methods' => 'POST',
@@ -71,7 +111,7 @@ function dalw_ping(WP_REST_Request $request) {
     }
     $id = isset($data['id']) && is_string($data['id']) ? $data['id'] : '';
     $version = isset($data['v']) && is_string($data['v']) ? $data['v'] : '';
-    if (!preg_match('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/D', $id) || !preg_match('/^[0-9][0-9a-z.\-]{0,19}$/D', $version)) {
+    if (!preg_match('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/D', $id) || strlen($version) > 20 || dalw_version_core($version) === '') {
         return $refuse;
     }
     $counts = array();
@@ -89,10 +129,16 @@ function dalw_ping(WP_REST_Request $request) {
         }
         $counts[$kind] = $n;
     }
+    if ($counts['videos'] > DALW_FREE_VIDEOS && $counts['mb'] * 20 < $counts['videos'] && dalw_sends_size($version)) {
+        return $refuse;
+    }
 
     $table = dalw_table();
     $now = current_time('mysql', true);
     $old = $wpdb->get_row($wpdb->prepare("SELECT videos, images, audios, files, mb, minutes FROM $table WHERE install_id = %s", $id), ARRAY_A);
+    foreach (DALW_KINDS as $kind) {
+        $counts[$kind] = min($counts[$kind], (int) ($old[$kind] ?? 0) + DALW_MAX_GROWTH);
+    }
     if ($old === null) {
         $today = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $table WHERE first_seen >= %s", gmdate('Y-m-d 00:00:00')));
         if ($today >= DALW_NEW_PER_DAY) {
@@ -119,16 +165,18 @@ add_action('admin_menu', function () {
 function dalw_totals() {
     global $wpdb;
     $table = dalw_table();
-    return $wpdb->get_row("SELECT COUNT(*) AS users, COALESCE(SUM(videos),0) AS videos, COALESCE(SUM(images),0) AS images, COALESCE(SUM(audios),0) AS audios, COALESCE(SUM(files),0) AS files, COALESCE(SUM(mb),0) AS mb, COALESCE(SUM(minutes),0) AS minutes FROM $table", ARRAY_A);
+    return $wpdb->get_row("SELECT COUNT(*) AS users, COALESCE(SUM(videos),0) AS videos, COALESCE(SUM(images),0) AS images, COALESCE(SUM(audios),0) AS audios, COALESCE(SUM(files),0) AS files, COALESCE(SUM(mb),0) AS mb, COALESCE(SUM(minutes),0) AS minutes FROM $table WHERE " . dalw_where(), ARRAY_A);
 }
 
 /** نص البريد اليومي: المجموع، وما زاد منذ البريد السابق. */
 function dalw_daily() {
     global $wpdb;
     $table = dalw_table();
+    $where = dalw_where();
     $now = array_map('intval', dalw_totals());
+    // إن نقص المجموع (سجل استُبعد) فالجديد صفر اليوم، ويُحفظ المجموع الصحيح فيعود الحساب غدًا.
     $old = (array) get_option('dalw_daily_last', array());
-    $active = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $table WHERE last_seen >= %s", gmdate('Y-m-d H:i:s', time() - DAY_IN_SECONDS)));
+    $active = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $table WHERE $where AND last_seen >= %s", gmdate('Y-m-d H:i:s', time() - DAY_IN_SECONDS)));
     $names = array('users' => 'المستخدمون', 'videos' => 'فيديوهات', 'images' => 'صور', 'audios' => 'صوتيات', 'files' => 'ملفات أخرى', 'mb' => 'الحجم', 'minutes' => 'المدة');
     $show = function ($k, $n) {
         if ($k === 'mb') {
@@ -144,7 +192,7 @@ function dalw_daily() {
     update_option('dalw_daily_last', $now, false);
     return $text . "\nالنسخ:\n" . implode("\n", array_map(function ($v) {
         return 'الإصدار ' . $v['version'] . ': ' . $v['users'];
-    }, $wpdb->get_results("SELECT version, COUNT(*) AS users FROM $table GROUP BY version ORDER BY users DESC LIMIT 8", ARRAY_A))) . "\n";
+    }, $wpdb->get_results("SELECT version, COUNT(*) AS users FROM $table WHERE $where GROUP BY version ORDER BY users DESC LIMIT 8", ARRAY_A))) . "\n";
 }
 
 function dalw_page() {
@@ -153,9 +201,11 @@ function dalw_page() {
     }
     global $wpdb;
     $table = dalw_table();
+    $where = dalw_where();
     $sum = dalw_totals();
-    $month = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $table WHERE last_seen >= %s", gmdate('Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS)));
-    $versions = $wpdb->get_results("SELECT version, COUNT(*) AS users FROM $table GROUP BY version ORDER BY users DESC LIMIT 10", ARRAY_A);
+    $out = (int) $wpdb->get_var("SELECT COUNT(*) FROM $table") - (int) $sum['users'];
+    $month = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $table WHERE $where AND last_seen >= %s", gmdate('Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS)));
+    $versions = $wpdb->get_results("SELECT version, COUNT(*) AS users FROM $table WHERE $where GROUP BY version ORDER BY users DESC LIMIT 10", ARRAY_A);
     $cards = array(
         'المستخدمون' => $sum['users'],
         'نشطون آخر 30 يومًا' => $month,
@@ -178,6 +228,9 @@ function dalw_page() {
             echo '<tr><td dir="ltr" style="text-align:right">' . esc_html($row['version']) . '</td><td>' . esc_html(number_format_i18n((int) $row['users'])) . '</td></tr>';
         }
         echo '</tbody></table>';
+    }
+    if ($out > 0) {
+        echo '<p>سجلات مستبعدة: ' . esc_html(number_format_i18n($out)) . '</p>';
     }
     echo '</div>';
 }

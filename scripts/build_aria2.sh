@@ -14,6 +14,7 @@ for ABI in "$@"; do
   case $ABI in
     arm64-v8a) TRIPLE=aarch64-linux-android; SSL=linux-aarch64 ;;
     armeabi-v7a) TRIPLE=armv7a-linux-androideabi; SSL=linux-armv4 ;;
+    x86_64) TRIPLE=x86_64-linux-android; SSL=linux-x86_64 ;;
     *) echo "unknown abi $ABI" >&2; exit 1 ;;
   esac
   HOST=${TRIPLE/armv7a/arm}

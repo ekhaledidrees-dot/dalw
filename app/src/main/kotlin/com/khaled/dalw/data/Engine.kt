@@ -183,6 +183,8 @@ class Engine(private val context: Context, private val http: OkHttpClient, scope
 
     private fun environment(pythonPath: File): Map<String, String> = proxy() + mapOf(
         "LD_LIBRARY_PATH" to "$python/usr/lib",
+        // aria2 يرفض أن يبدأ إن لم يجد هذا المجلد، ومساره المبني داخل OpenSSL ليس على هاتفنا.
+        "OPENSSL_MODULES" to "$python/usr/lib/ossl-modules",
         "SSL_CERT_FILE" to "$python/usr/etc/tls/cert.pem",
         "REQUESTS_CA_BUNDLE" to "$python/usr/etc/tls/cert.pem",
         "PATH" to "${System.getenv("PATH")}:$bin",
@@ -233,7 +235,7 @@ class Engine(private val context: Context, private val http: OkHttpClient, scope
                 try {
                     awaitCancellation()
                 } finally {
-                    if (process.isAlive) killTree(process)
+                    if (runCatching { process.exitValue() }.isFailure) killTree(process)
                 }
             }
             try {

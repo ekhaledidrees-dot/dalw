@@ -15,6 +15,13 @@ fun signingValue(env: String, key: String): String? =
 
 val releaseStoreFile = signingValue("ANDROID_KEYSTORE_FILE", "storeFile")
 
+/**
+ * نسخة الهواتف القديمة: ‎-Plegacy=true‎ يبني لأندرويد 5 فأحدث، 32 بت، بمحركات app/src/legacy/jniLibs.
+ * الكود واحد للنسختين؛ الفرق في المكتبات والمحركات وأقل إصدار.
+ */
+val legacy = providers.gradleProperty("legacy").orNull == "true"
+if (legacy) layout.buildDirectory = file("build-legacy")
+
 android {
     namespace = "com.khaled.dalw"
     // مكتبات Compose الحالية تشترط 37.1 فأعلى للترجمة. هذا لا يغيّر سلوك التطبيق، بخلاف targetSdk.
@@ -24,11 +31,12 @@ android {
 
     defaultConfig {
         applicationId = "com.khaled.dalw"
-        minSdk = 26
+        minSdk = if (legacy) 21 else 26
         // عمدًا 34: ابتداءً من 35 يوقف أندرويد خدمة نقل البيانات بعد 6 ساعات، وتنزيل كبير على شبكة بطيئة يتجاوزها.
         targetSdk = 34
-        versionCode = 24
-        versionName = "1.6.1"
+        versionCode = 25
+        versionName = "1.6.2"
+        buildConfigField("boolean", "LEGACY", legacy.toString())
     }
 
     signingConfigs {
@@ -57,7 +65,15 @@ android {
         }
     }
 
+    sourceSets["main"].kotlin.directories.add(if (legacy) "src/legacy/kotlin" else "src/modern/kotlin")
+    if (legacy) {
+        sourceSets["main"].jniLibs.directories.apply { clear(); add("src/legacy/jniLibs") }
+        sourceSets["main"].assets.directories.add("src/legacy/assets")
+        sourceSets["main"].res.directories.add("src/legacy/res")
+    }
+
     compileOptions {
+        isCoreLibraryDesugaringEnabled = legacy
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -82,7 +98,7 @@ android {
         abi {
             isEnable = true
             reset()
-            include(*(providers.gradleProperty("abis").getOrElse("arm64-v8a,armeabi-v7a")).split(',').toTypedArray())
+            include(*(providers.gradleProperty("abis").getOrElse(if (legacy) "armeabi-v7a" else "arm64-v8a,armeabi-v7a")).split(',').toTypedArray())
             isUniversalApk = false
         }
     }
@@ -100,25 +116,28 @@ android {
 }
 
 dependencies {
-    implementation(platform(libs.compose.bom))
+    fun pick(new: Provider<MinimalExternalModuleDependency>, old: Provider<String>): Any =
+        if (legacy) "${new.get().module}:${old.get()}" else new.get()
+    if (legacy) coreLibraryDesugaring(libs.desugar)
+    implementation(platform(pick(libs.compose.bom, libs.versions.old.composeBom)))
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
-    implementation(libs.activity.compose)
-    implementation(libs.lifecycle.runtime.compose)
-    implementation(libs.lifecycle.viewmodel.compose)
-    implementation(libs.core.ktx)
+    implementation(pick(libs.activity.compose, libs.versions.old.activity))
+    implementation(pick(libs.lifecycle.runtime.compose, libs.versions.old.lifecycle))
+    implementation(pick(libs.lifecycle.viewmodel.compose, libs.versions.old.lifecycle))
+    implementation(pick(libs.core.ktx, libs.versions.old.core))
     implementation(libs.coroutines.android)
     implementation(libs.serialization.json)
     implementation(libs.okhttp)
-    implementation(libs.coil.compose)
-    implementation(libs.coil.okhttp)
-    implementation(libs.coil.video)
+    implementation(pick(libs.coil.compose, libs.versions.old.coil))
+    implementation(pick(libs.coil.okhttp, libs.versions.old.coil))
+    implementation(pick(libs.coil.video, libs.versions.old.coil))
     // فك ضغط بايثون المرفق. بايثون وffmpeg نفسهما في jniLibs (انظر scripts/).
     implementation(libs.xz)
     // ضغط الفيديو بمُرمِّز الهاتف نفسه.
-    implementation(libs.media3.transformer)
-    implementation(libs.media3.effect)
-    implementation(libs.media3.common)
+    implementation(pick(libs.media3.transformer, libs.versions.old.media3))
+    implementation(pick(libs.media3.effect, libs.versions.old.media3))
+    implementation(pick(libs.media3.common, libs.versions.old.media3))
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
