@@ -60,6 +60,11 @@ class App : Application(), SingletonImageLoader.Factory {
         shown = true
         cookies.forgetAccounts(this)
         downloads.poke()
+        if (tally.told) agreed()
+    }
+
+    /** بعد «حسنًا» فقط: لا اتصال من تلقاء التطبيق قبلها. */
+    fun agreed() {
         scope.launch { tally.send() }
         scope.launch { updates.check() }
     }
@@ -75,6 +80,7 @@ class App : Application(), SingletonImageLoader.Factory {
     lateinit var tally: Tally private set
     lateinit var updates: Updates private set
     lateinit var feedback: Feedback private set
+    val statuses by lazy { com.khaled.dalw.data.StatusCache(this) }
     val route = Route4(::vpnWithoutIpv6)
 
     /** ملفات وصلت إلى الهاتف من خارج الطابور (حالات واتساب). */
@@ -131,6 +137,7 @@ class App : Application(), SingletonImageLoader.Factory {
     /** المواقع تتغير كل أسبوع تقريبًا، ومحرك قديم يعني روابط لا تعمل. التحديث صامت وعلى الواي فاي فقط. */
     private suspend fun refreshEngine() {
         delay(20_000)
+        if (!tally.told) return
         val day = 24 * 3600_000L
         if (System.currentTimeMillis() - prefs.now.engineCheck < 2 * day || network() != Net.FREE) return
         if (downloads.live.value.isNotEmpty()) return
@@ -182,7 +189,7 @@ class App : Application(), SingletonImageLoader.Factory {
                 route.reset()
                 analyzer.networkChanged()
                 // الفحص الآن حتى لا ينتظره أول رابط.
-                scope.launch { route.check() }
+                if (tally.told) scope.launch { route.check() }
             }
 
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
@@ -203,7 +210,12 @@ class App : Application(), SingletonImageLoader.Factory {
         .build()
 }
 
-/** بداية ساعات التنزيل أو نهايتها. */
+/** بداية ساعات التنزيل أو نهايتها، وإعادة تشغيل الهاتف. */
 class WakeReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = context.dalw.downloads.poke()
+    override fun onReceive(context: Context, intent: Intent) {
+        // إنشاء التطبيق بعد إعادة التشغيل يعيد ضبط المنبه وحده.
+        val downloads = context.dalw.downloads
+        downloads.poke()
+        if (downloads.live.value.isNotEmpty()) DownloadService.start(context)
+    }
 }

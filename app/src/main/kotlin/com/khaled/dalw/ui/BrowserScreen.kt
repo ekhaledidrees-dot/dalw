@@ -123,6 +123,7 @@ fun BrowserScreen(start: String?, onClose: () -> Unit, onDownload: (url: String,
 
                 override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                     // صفحة ثقيلة أسقطت محرك العرض: نغلق المتصفح وحده وتبقى التنزيلات.
+                    android.widget.Toast.makeText(view.context, com.khaled.dalw.R.string.browser_closed, android.widget.Toast.LENGTH_LONG).show()
                     closed()
                     return true
                 }

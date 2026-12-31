@@ -80,20 +80,29 @@ class Storage(private val context: Context) {
         folder.mkdirs()
         val ext = extOf(name)
         val base = safeName(if (ext.isEmpty()) name else name.dropLast(ext.length + 1))
-        var target = File(folder, if (ext.isEmpty()) base else "$base.$ext")
-        var n = 2
-        while (target.exists()) target = File(folder, if (ext.isEmpty()) "$base ($n)" else "$base ($n).$ext").also { n++ }
-        if (!source.renameTo(target)) {
+        var n = 1
+        fun next() = File(folder, (if (n == 1) base else "$base ($n)") + if (ext.isEmpty()) "" else ".$ext").also { n++ }
+        var failure: IOException? = null
+        // اسم يبدو حرًا قد يرفضه النظام (سجل قديم لملف حُذف من خارج التطبيق): نجرّب الذي يليه.
+        repeat(5) {
+            var target = next()
+            while (target.exists()) target = next()
+            if (source.renameTo(target)) return target
+            // باسم مؤقت أولًا: لو أُغلق التطبيق أثناء النسخ لا يبقى ملف ناقص باسم كامل.
+            val half = File(folder, "${target.name}.part")
             try {
                 if (folder.usableSpace < source.length()) throw NoSpace()
-                source.copyTo(target, bufferSize = 1 shl 20)
+                source.copyTo(half, overwrite = true, bufferSize = 1 shl 20)
+                if (!half.renameTo(target)) throw IOException("rename refused")
+                source.delete()
+                return target
             } catch (e: IOException) {
-                target.delete()
-                throw if (e.isDiskFull()) NoSpace() else e
+                half.delete()
+                if (e is NoSpace || e.isDiskFull()) throw NoSpace()
+                failure = e
             }
-            source.delete()
         }
-        return target
+        throw failure ?: IOException("publish")
     }
 
     /** أندرويد 10 فأقدم يحتاج إذنًا للكتابة في مجلد التنزيلات العام. */

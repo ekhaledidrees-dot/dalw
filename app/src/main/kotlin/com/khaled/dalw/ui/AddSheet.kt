@@ -91,6 +91,7 @@ import coil3.compose.AsyncImage
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
+import coil3.video.VideoFrameDecoder
 import com.khaled.dalw.R
 import com.khaled.dalw.core.Album
 import com.khaled.dalw.core.Entry
@@ -242,6 +243,8 @@ fun Thumb(url: String?, kind: Kind, modifier: Modifier = Modifier, referer: Stri
             val context = LocalContext.current
             val model = remember(url) {
                 ImageRequest.Builder(context).data(url).apply {
+                    // ملف فيديو بلا لاحقة: النوع معروف لدينا، فلا نتركه يُخمَّن من الاسم.
+                    if (kind == Kind.VIDEO && url.startsWith("content:")) decoderFactory { result, options, _ -> VideoFrameDecoder(result.source, options) }
                     if (url.startsWith("http")) httpHeaders(NetworkHeaders.Builder().set("User-Agent", com.khaled.dalw.data.Analyzer.AGENT).apply { referer?.let { set("Referer", it) } }.build())
                 }.build()
             }

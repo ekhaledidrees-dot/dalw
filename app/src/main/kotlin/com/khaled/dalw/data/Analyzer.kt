@@ -305,6 +305,8 @@ class Analyzer(
         val r = try {
             withTimeoutOrNull(12_000) { probe(http, url, headers(referer)) } ?: return null
         } catch (e: IOException) {
+            // رابط ملف صريح محذوف: لا فائدة من سؤال المحركات، وبعضها يعرضه كأنه سليم.
+            if (e is LinkExpired && (e.code == 404 || e.code == 410) && extOfUrl(url).let { it.isNotEmpty() && it !in setOf("html", "htm", "php", "aspx") }) throw Failed(Trouble.GONE, "HTTP ${e.code}")
             if (e is LinkExpired || e is HttpFailed) return null
             throw Failed(troubleOf(e.message ?: "").let { if (it == Trouble.UNKNOWN) Trouble.NETWORK else it }, e.message ?: "")
         }

@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- السجل والإعدادات والأعداد، كي تعود بعد إعادة التثبيت. جلسات المواقع لا تغادر الجهاز. -->
+<!-- الإعدادات وحدها. سجل التنزيلات لا يغادر الهاتف إلى نسخة Google، كما وعدنا في صفحة الخصوصية. -->
 <full-backup-content>
-    <include domain="database" path="items.db" />
-    <include domain="database" path="items.db-wal" />
     <include domain="sharedpref" path="settings.xml" />
-    <include domain="sharedpref" path="tally.xml" />
 </full-backup-content>

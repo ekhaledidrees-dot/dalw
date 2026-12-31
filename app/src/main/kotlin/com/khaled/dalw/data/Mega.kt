@@ -65,7 +65,9 @@ class Mega(private val http: OkHttpClient, private val api: String = "https://g.
     }
 
     /** ملف واحد: اسمه وحجمه ورابط بياناته المشفرة. [node] حين يكون داخل مجلد. */
-    suspend fun file(link: MegaLink, node: String): MegaFile {
+    suspend fun file(link: MegaLink, node: String): MegaFile = withContext(Dispatchers.Default) { open(link, node) }
+
+    private suspend fun open(link: MegaLink, node: String): MegaFile {
         val key: ByteArray
         val name: String?
         val reply: JsonObject
@@ -103,7 +105,8 @@ class Mega(private val http: OkHttpClient, private val api: String = "https://g.
 
     /** ملفات المجلد، أو الملف الوحيد. */
     suspend fun list(link: MegaLink): List<Part> = if (link.folder) {
-        nodes(link).filter { link.only == null || it.handle == link.only }.sortedBy { it.name }.mapIndexed { i, n -> Part(i + 1, n.name, n.size, n.handle) }
+        // مجلد كبير يعني آلاف المفاتيح: ليس على خيط الواجهة.
+        withContext(Dispatchers.Default) { nodes(link) }.filter { link.only == null || it.handle == link.only }.sortedBy { it.name }.mapIndexed { i, n -> Part(i + 1, n.name, n.size, n.handle) }
     } else {
         file(link, "").let { listOf(Part(1, it.name, it.size)) }
     }

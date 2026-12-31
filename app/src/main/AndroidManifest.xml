@@ -17,6 +17,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- لفتح نافذة المجلد على واتساب المثبّت. -->
     <queries>
@@ -142,6 +143,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- يلتقط الحالات والمستخدم في واتساب. -->
+        <service
+            android:name=".StatusWatch"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- زر في الإعدادات السريعة: انسخ الرابط واسحب الستارة واضغط. -->
         <service
             android:name=".PasteTile"
@@ -156,7 +163,12 @@
 
         <receiver
             android:name=".WakeReceiver"
-            android:exported="false" />
+            android:exported="false">
+            <!-- المنبهات تُمحى مع إعادة التشغيل، فنعيد منبه ساعات التنزيل. -->
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

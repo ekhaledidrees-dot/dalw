@@ -58,7 +58,9 @@ fun FeedbackScreen(report: String, onBack: () -> Unit) {
     val links = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var kind by rememberSaveable { mutableIntStateOf(if (report.isEmpty()) 0 else 1) }
-    var text by rememberSaveable { mutableStateOf("") }
+    // رسالة لم تُرسل تبقى حتى تُرسل، ولو خرج من الشاشة.
+    val draft = remember { context.getSharedPreferences("draft", android.content.Context.MODE_PRIVATE) }
+    var text by rememberSaveable { mutableStateOf(draft.getString("text", "").orEmpty()) }
     var contact by rememberSaveable { mutableStateOf("") }
     var state by remember { mutableStateOf(Sending.IDLE) }
     Scaffold(
@@ -81,7 +83,10 @@ fun FeedbackScreen(report: String, onBack: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     KINDS.forEachIndexed { i, k -> FilterChip(kind == i, { kind = i }, { Text(stringResource(k.second)) }) }
                 }
-                OutlinedTextField(text, { text = it.take(3000) }, Modifier.fillMaxWidth(), minLines = 5, label = { Text(stringResource(R.string.fb_hint)) })
+                OutlinedTextField(text, {
+                    text = it.take(3000)
+                    draft.edit().putString("text", text).apply()
+                }, Modifier.fillMaxWidth(), minLines = 5, label = { Text(stringResource(R.string.fb_hint)) })
                 OutlinedTextField(contact, { contact = it.take(120) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.fb_reply)) })
                 Text(stringResource(R.string.fb_device), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (report.isNotEmpty()) {
@@ -95,6 +100,7 @@ fun FeedbackScreen(report: String, onBack: () -> Unit) {
                         state = Sending.BUSY
                         scope.launch {
                             state = if (context.dalw.feedback.send(KINDS[kind].first, text, contact, report)) Sending.SENT else Sending.FAILED
+                            if (state == Sending.SENT) draft.edit().clear().apply()
                         }
                     },
                     Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = state != Sending.BUSY && (text.isNotBlank() || report.isNotEmpty()),
@@ -135,8 +141,10 @@ fun UpdatePrompt(release: Release, onLater: () -> Unit) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var percent by remember { mutableStateOf(0) }
     AlertDialog(
-        onDismissRequest = onLater,
+        // لمسة خارج النافذة أثناء التنزيل لا تلغيه.
+        onDismissRequest = { if (!busy) onLater() },
         title = { Text(stringResource(R.string.update_title, release.name)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -151,12 +159,12 @@ fun UpdatePrompt(release: Release, onLater: () -> Unit) {
                     busy = true
                     failed = false
                     scope.launch {
-                        failed = !context.dalw.updates.install(release)
+                        failed = !context.dalw.updates.install(release) { percent = it }
                         busy = false
                     }
                 },
                 enabled = !busy,
-            ) { Text(stringResource(if (busy) R.string.preparing else R.string.update_now)) }
+            ) { Text(if (!busy) stringResource(R.string.update_now) else if (percent > 0) percentText(percent) else stringResource(R.string.preparing)) }
         },
         dismissButton = { TextButton(onLater) { Text(stringResource(R.string.later)) } },
     )

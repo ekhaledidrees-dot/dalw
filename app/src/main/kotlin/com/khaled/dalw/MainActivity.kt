@@ -123,15 +123,18 @@ fun ComponentActivity.Themed(settings: Settings, content: @Composable () -> Unit
 
 /** إذن الإشعار عند أول تنزيل، وإذن الكتابة للهواتف القديمة قبله. الرفض لا يوقف شيئًا هنا. */
 @Composable
-fun rememberPermissions(): () -> Unit {
+fun rememberPermissions(then: () -> Unit = {}): () -> Unit {
     val context = LocalContext.current
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { context.dalw.downloads.poke() }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        context.dalw.downloads.poke()
+        then()
+    }
     return {
         val wanted = buildList {
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
             if (Build.VERSION.SDK_INT <= 29) add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         }.filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
-        if (wanted.isNotEmpty()) launcher.launch(wanted.toTypedArray())
+        if (wanted.isNotEmpty()) launcher.launch(wanted.toTypedArray()) else then()
     }
 }
 
@@ -141,13 +144,17 @@ class MainActivity : ComponentActivity() {
     private val model: AppModel by viewModels()
     private val browse = mutableStateOf<String?>(null)
     private val copied = MutableStateFlow<String?>(null)
+    private val toStatuses = mutableStateOf(false)
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(Tongue.wrap(base))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) browse.value = intent.getStringExtra(EXTRA_BROWSE)
+        if (savedInstanceState == null) {
+            browse.value = intent.getStringExtra(EXTRA_BROWSE)
+            toStatuses.value = intent.getBooleanExtra(EXTRA_STATUSES, false)
+        }
         setContent {
             val settings by dalw.prefs.flow.collectAsStateWithLifecycle()
             Themed(settings) { Main(settings) }
@@ -157,6 +164,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         browse.value = intent.getStringExtra(EXTRA_BROWSE)
+        toStatuses.value = intent.getBooleanExtra(EXTRA_STATUSES, false)
     }
 
     override fun onResume() {
@@ -167,14 +175,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) newLink()?.let { copied.value = it }
+        if (hasFocus) newLink()?.takeIf { link -> dalw.downloads.items.value.none { it.url == link } }?.let { copied.value = it }
     }
 
     /** رابط نُسخ منذ آخر مرة. لا نقرأ المحتوى إلا حين يكون جديدًا ويشبه رابطًا، فلا يزعج إشعار «تم اللصق». */
     private fun newLink(): String? {
         val manager = getSystemService<ClipboardManager>() ?: return null
         val about = manager.primaryClipDescription ?: return null
-        if (!about.hasMimeType("text/*")) return null
+        // نتيجة الفحص التي نسخها دلو نفسه.
+        if (!about.hasMimeType("text/*") || about.label == "dalw") return null
         val seen = getSharedPreferences("clip", Context.MODE_PRIVATE)
         val stamp = about.timestamp
         if (stamp == seen.getLong("at", -1)) return null
@@ -199,25 +208,31 @@ class MainActivity : ComponentActivity() {
         val adding by model.add.state.collectAsStateWithLifecycle()
         var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
         var address by rememberSaveable { mutableStateOf<String?>(null) }
+        LaunchedEffect(toStatuses.value) {
+            if (toStatuses.value) screen = Screen.STATUSES
+            toStatuses.value = false
+        }
         val snack = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
         val permissions = rememberPermissions()
         val undo = getString(R.string.undo)
         val deleted = getString(R.string.deleted)
 
-        fun remove(item: Item, files: Boolean) {
-            val removal = downloads.remove(item.id, files) ?: return
+        fun remove(all: List<Item>, files: Boolean) {
+            val removals = all.mapNotNull { downloads.remove(it.id, files) }
+            if (removals.isEmpty()) return
+            val text = if (!files) getString(R.string.removed) else if (removals.size == 1) deleted else getString(R.string.deleted_many, "${removals.size}")
             // خارج عمر الشاشة: إغلاق التطبيق أثناء المهلة يثبّت الحذف ولا يضيّعه.
             var settled = false
             scope.launch {
                 snack.currentSnackbarData?.dismiss()
                 try {
-                    if (snack.showSnackbar(deleted, undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+                    if (snack.showSnackbar(text, undo, duration = if (files || removals.size > 1) SnackbarDuration.Long else SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
                         settled = true
-                        removal.undo()
+                        removals.forEach { it.undo() }
                     }
                 } finally {
-                    if (!settled) removal.commit()
+                    if (!settled) removals.forEach { it.commit() }
                 }
             }
         }
@@ -256,8 +271,10 @@ class MainActivity : ComponentActivity() {
             if (open) screen = Screen.GUIDE
         }
         var report by rememberSaveable { mutableStateOf("") }
+        var origin by rememberSaveable { mutableStateOf(Screen.HOME) }
         fun write(attached: String) {
             report = attached
+            origin = screen
             screen = Screen.FEEDBACK
         }
         LaunchedEffect(Unit) {
@@ -281,7 +298,7 @@ class MainActivity : ComponentActivity() {
         fun tellDone() {
             dalw.tally.told = true
             told = true
-            dalw.scope.launch { dalw.tally.send() }
+            dalw.agreed()
         }
 
         fun browseTo(url: String?) {
@@ -333,8 +350,8 @@ class MainActivity : ComponentActivity() {
                     remove = ::remove,
                     report = { item -> write(scrub("${hostOf(item.url)}\n${item.detail.orEmpty()}")) },
                     split = { item, size -> downloads.add { id -> Item(id, item.url, item.title, item.kind, Plan.Split(item.files[0], size), item.site, item.thumb) } },
-                    toAudio = { item -> downloads.add { id -> Item(id, item.url, item.title, Kind.AUDIO, Plan.ToAudio(item.files[0]), item.site, item.thumb, duration = item.duration) } },
-                    compress = { item, res -> downloads.add { id -> Item(id, item.url, item.title, Kind.VIDEO, Plan.Compress(item.files[0], res), item.site, item.thumb, duration = item.duration) } },
+                    toAudio = { item -> downloads.add { id -> Item(id, item.url, item.title.substringBeforeLast(".mp4"), Kind.AUDIO, Plan.ToAudio(item.files[0]), item.site, item.thumb, duration = item.duration) } },
+                    compress = { item, res -> downloads.add { id -> Item(id, item.url, "${item.title.substringBeforeLast(".mp4")} · ${res}p", Kind.VIDEO, Plan.Compress(item.files[0], res), item.site, item.thumb, duration = item.duration) } },
                     trim = { item, from, to -> downloads.add { id -> Item(id, item.url, item.title, item.kind, Plan.Trim(item.files[0], from, to), item.site, item.thumb, duration = ((to - from) / 1000).toInt()) } },
                     open = { open(this, it) }, share = { share(this, it) },
                 ),
@@ -353,8 +370,8 @@ class MainActivity : ComponentActivity() {
                 GuideScreen(onBack = { screen = Screen.HOME }, onSupport = { screen = Screen.SUPPORT })
             }
             Screen.FEEDBACK -> {
-                BackHandler { screen = Screen.HOME }
-                FeedbackScreen(report) { screen = Screen.HOME }
+                BackHandler { screen = origin }
+                FeedbackScreen(report) { screen = origin }
             }
             Screen.STATUSES -> {
                 BackHandler { screen = Screen.HOME }
@@ -390,6 +407,10 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_BROWSE = "browse"
+        private const val EXTRA_STATUSES = "statuses"
+
+        fun statuses(context: Context): Intent =
+            Intent(context, MainActivity::class.java).putExtra(EXTRA_STATUSES, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
         fun browse(context: Context, url: String): Intent =
             Intent(context, MainActivity::class.java).putExtra(EXTRA_BROWSE, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -411,6 +432,7 @@ class ShareActivity : ComponentActivity() {
             val adding by model.add.state.collectAsStateWithLifecycle()
             val permissions = rememberPermissions()
             Themed(settings) {
+                val leave = rememberPermissions(::finish)
                 LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT <= 29) permissions() }
                 // النافذة السفلية تأخذ التركيز ولو كانت فارغة، والحافظة لا تُقرأ بدونه.
                 if (adding != AddState.Closed) AddSheet(
@@ -418,7 +440,8 @@ class ShareActivity : ComponentActivity() {
                     onBrowse = { startActivity(MainActivity.browse(this, it)); finish() },
                     onAdded = {
                         Toast.makeText(this, R.string.started, Toast.LENGTH_SHORT).show()
-                        finish()
+                        // من يستعمل المشاركة وحدها يحتاج إذن الإشعار ليرى اكتمال التنزيل.
+                        leave()
                     },
                 )
             }
@@ -460,7 +483,10 @@ class ShareActivity : ComponentActivity() {
         // ملف تورنت من مدير الملفات أو من تطبيق آخر. التطبيق لا يقبل مسارًا جاهزًا من خارجه.
         val data = intent.data
         if (intent.action == Intent.ACTION_VIEW && data != null && (data.scheme == "content" || data.scheme == "file")) {
-            lifecycleScope.launch { copyTorrent(this@ShareActivity, data)?.let(model.add::submit) ?: finish() }
+            lifecycleScope.launch { copyTorrent(this@ShareActivity, data)?.let(model.add::submit) ?: run {
+                Toast.makeText(this@ShareActivity, R.string.trouble_unsupported, Toast.LENGTH_LONG).show()
+                finish()
+            } }
             return
         }
         val text = when (intent.action) {
@@ -471,7 +497,7 @@ class ShareActivity : ComponentActivity() {
                 intent.dataString
             }
             Intent.ACTION_PROCESS_TEXT -> intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
-            else -> intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.getStringExtra(Intent.EXTRA_SUBJECT)
+            else -> (intent.getCharSequenceExtra(Intent.EXTRA_TEXT) ?: intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT))?.toString()
         }
         // مسار ملف تورنت لا يأتي من تطبيق آخر.
         model.add.submit(text?.takeUnless { it.trimStart().startsWith(TORRENT_FILE) } ?: "")

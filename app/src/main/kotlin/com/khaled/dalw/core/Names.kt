@@ -61,8 +61,10 @@ fun nameFrom(url: String, disposition: String?, type: String?): String {
     }?.let(::fixLatin1)
     val path = runCatching { URI(url).rawPath }.getOrNull() ?: url.substringBefore('?').substringAfter("://").substringAfter('/', "")
     val fromUrl = decode(path.trimEnd('/').substringAfterLast('/'))
-    val name = safeName((fromHeader?.substringAfterLast('/') ?: fromUrl).ifBlank { hostOf(url) })
-    val ext = extOf(name)
+    val raw = (fromHeader?.substringAfterLast('/') ?: fromUrl).ifBlank { hostOf(url) }
+    val ext = extOf(raw)
+    // القص من الاسم وحده: لاحقة ضائعة تعني ملفًا لا يُفتح.
+    val name = if (ext.isEmpty()) safeName(raw) else "${safeName(raw.dropLast(ext.length + 1))}.${raw.takeLast(ext.length)}"
     val byType = extOfMime(type) ?: return name
     val misnamed = ext.isEmpty() || (kindOf(ext) == Kind.FILE && kindOf(byType) != Kind.FILE)
     return if (misnamed) "$name.$byType" else name
@@ -77,6 +79,13 @@ private fun fixLatin1(s: String): String {
     return if ('\uFFFD' in back) s else back
 }
 
+/** يقابل روابط قديمة [old] بأحدث منها للملفات نفسها. null إن لم تتطابق القائمتان. */
+fun sameFiles(old: List<String>, fresh: List<String>): List<String>? {
+    fun key(u: String) = u.substringBefore('?').substringBefore('#').substringAfterLast('/')
+    val named = fresh.associateBy(::key)
+    return old.mapNotNull { named[key(it)] }.takeIf { it.size == old.size } ?: fresh.takeIf { it.size == old.size }
+}
+
 fun hostOf(url: String): String =
     Regex("^[a-z]+://(?:[^/@?#]*@)?([^/:?#]+)", RegexOption.IGNORE_CASE).find(url)?.groupValues?.get(1)?.lowercase()?.removePrefix("www.")?.removePrefix("m.") ?: ""
 
@@ -85,11 +94,14 @@ private val LINK = Regex(
     RegexOption.IGNORE_CASE,
 )
 
+/** رابط دعائي يضيفه تيك توك لايت إلى نص المشاركة. */
+private val AD = Regex("tiktok\\.com/tiktoklite", RegexOption.IGNORE_CASE)
+
 /** كل الروابط داخل نص مشارَك أو ملصق، بلا تكرار. */
 fun linksIn(text: String): List<String> = LINK.findAll(text)
     .map { m -> m.value.filterNot(::hidden).trimEnd('.', ',', ')', ']', '}', '!', '؟', '»', '…', '*') }
     .map { if (it.startsWith("http", true)) it else "https://$it" }
-    .filter { hostOf(it).isNotEmpty() }
+    .filter { hostOf(it).isNotEmpty() && !AD.containsMatchIn(it) }
     .distinct().toList()
 
 private val SINGLE_VIDEO = Regex(

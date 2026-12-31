@@ -101,6 +101,8 @@ class DownloadService : Service() {
         val b = NotificationCompat.Builder(this, CHANNEL_ACTIVE)
             .setSmallIcon(R.drawable.ic_download)
             .setColor(getColor(R.color.brand))
+            // مجموعة مستقلة: لا يدفنه ما اكتمل تحته.
+            .setGroup("active").setSortKey("0")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
@@ -136,6 +138,7 @@ class DownloadService : Service() {
             .setColor(getColor(R.color.brand))
             .setContentTitle(isolated(item.label))
             .setContentText(text)
+            .setGroup("done").setSortKey("1")
             .setAutoCancel(true)
             .setContentIntent(tap)
             .build()
@@ -148,6 +151,7 @@ class DownloadService : Service() {
         wake?.takeIf { it.isHeld }?.release()
         wifi?.takeIf { it.isHeld }?.release()
         scope.cancel()
+        getSystemService<NotificationManager>()?.cancel(ONGOING)
         super.onDestroy()
     }
 

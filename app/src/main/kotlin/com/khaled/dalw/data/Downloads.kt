@@ -62,6 +62,9 @@ class Downloads(
     // خيط واحد للقاعدة: لو تسابقت الكتابات لبقيت حال قديمة بعد إعادة الفتح.
     private val disk = Dispatchers.IO.limitedParallelism(1)
 
+    /** ذاكرة ممتلئة لا تُسقط التطبيق: السجل يُكتب مع أول تغيير بعدها. */
+    private fun write(item: Item) = scope.launch(disk) { runCatching { db.save(item) } }
+
     val items: StateFlow<List<Item>> = list
     val live: StateFlow<Map<Long, Live>> = alive
     val hold: StateFlow<Hold> = held
@@ -96,8 +99,10 @@ class Downloads(
     fun add(make: (Long) -> Item): Long {
         lastId = maxOf(lastId + 1, System.currentTimeMillis())
         val item = make(lastId)
+        // الرابط نفسه بالاختيار نفسه وما زال ينزل: لا ننزّله مرتين.
+        list.value.firstOrNull { it.url == item.url && it.plan == item.plan && it.state != State.DONE && it.state != State.FAILED }?.let { return it.id }
         list.update { listOf(item) + it }
-        scope.launch(disk) { db.save(item) }
+        write(item)
         pump()
         return item.id
     }
@@ -108,7 +113,7 @@ class Downloads(
         lastId = maxOf(lastId + 1, System.currentTimeMillis())
         val item = make(lastId).copy(state = State.DONE)
         list.update { listOf(item) + it }
-        scope.launch(disk) { db.save(item) }
+        write(item)
         return item
     }
 
@@ -161,7 +166,7 @@ class Downloads(
             if (settled) return@synchronized
             settled = true
             scope.launch(disk) {
-                db.delete(item.id)
+                runCatching { db.delete(item.id) }
                 storage.clearWork(item.id)
                 if (files) {
                     val gone = item.files.map(::File)
@@ -176,7 +181,7 @@ class Downloads(
     private fun change(id: Long, edit: (Item) -> Item): Item? {
         var result: Item? = null
         list.update { all -> all.map { if (it.id == id) edit(it).also { n -> result = n } else it } }
-        result?.let { item -> scope.launch(disk) { db.save(item) } }
+        result?.let { item -> write(item) }
         return result
     }
 
@@ -204,7 +209,7 @@ class Downloads(
     private fun pump() {
         val gate = gate()
         held.value = gate
-        if (prefs.now.hours && pending) wakeIn(prefs.now.minutesToChange(LocalTime.now()))
+        var wake = if (prefs.now.hours && pending) prefs.now.minutesToChange(LocalTime.now()) else Long.MAX_VALUE
 
         if (gate != Hold.NONE) {
             // ما يحتاج الشبكة يعود إلى الانتظار، والعمل على الملفات المحلية يستمر.
@@ -213,7 +218,7 @@ class Downloads(
         }
         val now = System.currentTimeMillis()
         list.value.filter { it.state == State.QUEUED && it.after > now }.minOfOrNull { it.after }?.let { next ->
-            wakeIn((next - now) / 60_000 + 1)
+            wake = minOf(wake, (next - now) / 60_000 + 1)
             // والهاتف صاحٍ لا ننتظر المنبه.
             timer?.cancel()
             timer = scope.launch {
@@ -221,6 +226,8 @@ class Downloads(
                 pump()
             }
         }
+        // منبه واحد للأقرب: الثاني كان يمحو الأول.
+        if (wake != Long.MAX_VALUE) wakeIn(wake)
         val room = prefs.now.parallel - jobs.size
         list.value.filter { it.state == State.QUEUED && it.id !in jobs && it.after <= now && (gate == Hold.NONE || (it.local && gate != Hold.STORAGE)) }
             .sortedBy { it.rank }.take(room.coerceAtLeast(0)).forEach(::launch)
@@ -260,10 +267,13 @@ class Downloads(
                     named = { title, thumb -> list.update { all -> all.map { if (it.id == item.id) it.copy(thumb = it.thumb ?: thumb, shown = title) else it } } },
                 )
                 val size = r.files.sumOf { it.length() }
+                // ملف واحد باسمه الذي حُفظ به: «ملف (2)» لا يلتبس بالأول.
+                val single = r.files.singleOrNull()?.takeIf { item.local || item.plan is com.khaled.dalw.core.Plan.Direct || r.title == it.name }
+                val sort = r.kind ?: r.files.map { com.khaled.dalw.core.kindOf(com.khaled.dalw.core.extOf(it.name)) }.distinct().singleOrNull()
                 change(item.id) {
                     it.copy(
                         state = State.DONE, files = r.files.map(File::getPath), size = size, done = size,
-                        title = r.title ?: it.title, thumb = it.thumb ?: r.thumb, missing = r.missing, kind = r.kind ?: it.kind,
+                        title = single?.name ?: r.title ?: it.title, thumb = it.thumb ?: r.thumb, missing = r.missing, kind = sort ?: it.kind,
                     )
                 }?.let { finished.tryEmit(it) }
                 return
@@ -288,8 +298,8 @@ class Downloads(
                 }
                 val failed = change(item.id) {
                     // انقطاع الشبكة انتظار لا فشل: يكمل وحده حين تعود.
-                    if (trouble == Trouble.NETWORK && gate() == Hold.OFFLINE) it.copy(state = State.QUEUED)
-                    else it.copy(state = State.FAILED, trouble = trouble, detail = (e as? Failed)?.log?.takeLast(1500) ?: "${e.javaClass.simpleName}: ${e.message}")
+                    if (trouble == Trouble.NETWORK && gate() == Hold.OFFLINE) it.copy(state = State.QUEUED, done = maxOf(progress, it.done), size = alive.value[item.id]?.total?.takeIf { t -> t > 0 } ?: it.size)
+                    else it.copy(state = State.FAILED, trouble = if (e is HttpFailed && trouble == Trouble.NETWORK) Trouble.UNKNOWN else trouble, detail = (e as? Failed)?.log?.takeLast(1500) ?: "${e.javaClass.simpleName}: ${e.message}")
                 }
                 if (failed?.state == State.FAILED) finished.tryEmit(failed)
                 return

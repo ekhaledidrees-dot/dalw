@@ -75,7 +75,7 @@ class AddFlow(private val analyzer: Analyzer, private val downloads: Downloads, 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                AddState.Trouble(url, (e as? Failed)?.trouble ?: Trouble.UNKNOWN)
+                AddState.Trouble(url, (e as? Failed)?.trouble ?: if (e is com.khaled.dalw.data.Quota) Trouble.QUOTA else Trouble.UNKNOWN)
             }
         }
     }

@@ -5,6 +5,10 @@ import android.content.ClipData
 import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.selected
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
@@ -43,6 +47,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,7 +96,7 @@ class HomeActions(
     val first: (Long) -> Unit,
     val pauseAll: () -> Unit,
     val resumeAll: () -> Unit,
-    val remove: (Item, Boolean) -> Unit,
+    val remove: (List<Item>, Boolean) -> Unit,
     val report: (Item) -> Unit,
     val split: (Item, Long) -> Unit,
     val toAudio: (Item) -> Unit,
@@ -106,8 +111,52 @@ class HomeActions(
 fun HomeScreen(items: List<Item>, live: Map<Long, Live>, hold: Hold, snack: SnackbarHostState, on: HomeActions, notice: @Composable () -> Unit = {}) {
     var filter by rememberSaveable { mutableStateOf<Kind?>(null) }
     var menu by rememberSaveable { mutableStateOf<Long?>(null) }
+    // ضغطة مطوّلة تبدأ الاختيار، وما بعدها ضغطات عادية.
+    var picked by rememberSaveable { mutableStateOf<List<Long>>(emptyList()) }
+    val chosen = items.filter { it.id in picked }
+    val picking = chosen.isNotEmpty()
+    fun toggle(id: Long) {
+        picked = if (id in picked) picked - id else picked + id
+    }
+    fun removeChosen() {
+        on.remove(chosen, false)
+        picked = emptyList()
+    }
+    BackHandler(picking) { picked = emptyList() }
+    // الحذف من الهاتف نهائي: سؤال واحد بالعدد والحجم.
+    var asking by remember { mutableStateOf(emptyList<Item>()) }
+    if (asking.isNotEmpty()) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { asking = emptyList() },
+        title = { Text(stringResource(R.string.delete_ask)) },
+        text = {
+            val count = asking.sumOf { maxOf(it.files.size, 1) }
+            val size = sizeText(LocalContext.current, asking.sumOf { it.size })
+            Text(if (count == 1) "${neat(asking[0].label)}\n$size" else "${stringResource(R.string.files_count, "$count")} · $size")
+        },
+        confirmButton = {
+            Button(
+                {
+                    on.remove(asking, true)
+                    asking = emptyList()
+                    picked = emptyList()
+                },
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+            ) { Text(stringResource(R.string.delete)) }
+        },
+        dismissButton = { TextButton({ asking = emptyList() }) { Text(stringResource(R.string.no)) } },
+    )
     val kinds = items.map { it.kind }.distinct().sorted()
     val shown = if (filter != null && filter in kinds) items.filter { it.kind == filter } else items
+    // تنزيل جديد لا تخفيه التصفية: نعود إلى الكل ليُرى.
+    val newest = items.maxOfOrNull { it.id } ?: 0
+    var last by rememberSaveable { mutableStateOf(newest) }
+    val scroll = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(newest) {
+        // القائمة تثبت على ما كان ظاهرًا، فيختفي الجديد فوقها.
+        if (newest > last && items.isNotEmpty()) scroll.scrollToItem(0)
+        if (newest > last && items.firstOrNull { it.id == newest }?.kind != filter) filter = null
+        last = newest
+    }
     // الجاري والمنتظر أولًا: هو ما يفتح المستخدم التطبيق ليراه.
     val ordered = shown.sortedWith(compareBy<Item> { if (it.state == State.DONE) 1 else 0 }.thenBy { if (it.state == State.DONE) -it.id else it.rank })
 
@@ -115,7 +164,15 @@ fun HomeScreen(items: List<Item>, live: Map<Long, Live>, hold: Hold, snack: Snac
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snack) { SwipeAway(it, it::dismiss) { Snackbar(it) } } },
         topBar = {
-            TopAppBar(
+            if (picking) TopAppBar(
+                title = { Text("${chosen.size}") },
+                navigationIcon = { IconButton({ picked = emptyList() }) { Icon(painterResource(R.drawable.ic_close), stringResource(R.string.select_none)) } },
+                actions = {
+                    val all = shown.all { it.id in picked }
+                    TextButton({ picked = if (all) emptyList() else shown.map { it.id } }) { Text(stringResource(if (all) R.string.select_none else R.string.select_all)) }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            ) else TopAppBar(
                 title = { Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium) },
                 actions = {
                     IconButton(on.statuses) { Icon(painterResource(R.drawable.ic_status), stringResource(R.string.statuses)) }
@@ -127,6 +184,16 @@ fun HomeScreen(items: List<Item>, live: Map<Long, Live>, hold: Hold, snack: Snac
         },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.background) {
+                if (picking) {
+                    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp), Arrangement.spacedBy(10.dp)) {
+                        androidx.compose.material3.OutlinedButton({ removeChosen() }, Modifier.weight(1f).heightIn(min = 56.dp)) { Text(stringResource(R.string.remove_from_list), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+                        Button(
+                            { asking = chosen }, Modifier.weight(1f).heightIn(min = 56.dp),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+                        ) { Text(stringResource(R.string.delete_phone), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+                    }
+                    return@Surface
+                }
                 Column(Modifier.navigationBarsPadding()) {
                     notice()
                     Button(on.paste, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).heightIn(min = 56.dp)) {
@@ -143,7 +210,7 @@ fun HomeScreen(items: List<Item>, live: Map<Long, Live>, hold: Hold, snack: Snac
                 Text(stringResource(R.string.empty), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
-            LazyColumn(Modifier.fillMaxSize().padding(inner), contentPadding = PaddingValues(bottom = 12.dp)) {
+            LazyColumn(Modifier.fillMaxSize().padding(inner), state = scroll, contentPadding = PaddingValues(bottom = 12.dp)) {
                 val busy = items.any { it.state == State.RUNNING || it.state == State.QUEUED }
                 val paused = items.any { it.state == State.PAUSED }
                 if (busy || paused) item(key = "bar") { Overall(items, live, hold, busy, on) }
@@ -156,12 +223,12 @@ fun HomeScreen(items: List<Item>, live: Map<Long, Live>, hold: Hold, snack: Snac
                     }
                 }
                 items(ordered, key = { it.id }) { item ->
-                    ItemRow(item, live[item.id], hold, Modifier.animateItem(), on) { menu = item.id }
+                    ItemRow(item, live[item.id], hold, Modifier.animateItem(), on, picking, item.id in picked, { toggle(item.id) }) { menu = item.id }
                 }
             }
         }
     }
-    items.firstOrNull { it.id == menu }?.let { item -> ItemMenu(item, on) { menu = null } }
+    items.firstOrNull { it.id == menu }?.let { item -> ItemMenu(item, on, { toggle(item.id) }, { asking = listOf(item) }) { menu = null } }
 }
 
 fun kindName(k: Kind) = when (k) {
@@ -183,18 +250,24 @@ private fun Overall(items: List<Item>, live: Map<Long, Live>, hold: Hold, busy: 
     }
     if (items.count { it.state != State.DONE && it.state != State.FAILED } < 2 && !waiting) return
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = if (waiting) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
+        // من رفض إذن التخزين لا طريق له إلا إعدادات التطبيق.
+        val fix = if (waiting && hold == Hold.STORAGE) Modifier.clickable {
+            runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null))) }
+        } else Modifier
+        Text(text, Modifier.weight(1f).then(fix), style = MaterialTheme.typography.titleSmall, color = if (waiting) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant)
         if (busy) TextButton(on.pauseAll) { Text(stringResource(R.string.pause_all)) } else TextButton(on.resumeAll) { Text(stringResource(R.string.resume_all)) }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ItemRow(item: Item, live: Live?, hold: Hold, modifier: Modifier, on: HomeActions, onMenu: () -> Unit) {
+private fun ItemRow(item: Item, live: Live?, hold: Hold, modifier: Modifier, on: HomeActions, picking: Boolean, picked: Boolean, onPick: () -> Unit, onMenu: () -> Unit) {
     val context = LocalContext.current
     val more = stringResource(R.string.more)
     Row(
-        modifier.fillMaxWidth().combinedClickable(onClick = { if (item.state == State.DONE) on.open(item) else onMenu() }, onLongClick = onMenu, onLongClickLabel = more)
+        modifier.fillMaxWidth().background(if (picked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .combinedClickable(onClick = { if (picking) onPick() else if (item.state == State.DONE) on.open(item) else onMenu() }, onLongClick = onPick, onLongClickLabel = stringResource(R.string.select))
+            .semantics { selected = picked }
             .padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -203,7 +276,7 @@ private fun ItemRow(item: Item, live: Live?, hold: Hold, modifier: Modifier, on:
         Thumb(local ?: item.thumb, item.kind, Modifier.size(76.dp, 60.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                item.label, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = leading(), modifier = Modifier.fillMaxWidth(),
+                neat(item.label), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = leading(), modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
             )
             when (item.state) {
@@ -212,13 +285,17 @@ private fun ItemRow(item: Item, live: Live?, hold: Hold, modifier: Modifier, on:
                     if (item.size > 0 && item.done > 0) SlotBar(listOf(Slot(0f, item.done.toFloat() / item.size, 1f)), dim = true)
                     Status(if (item.size > 0 && item.done > 0) "${stringResource(R.string.paused)} · ${percentText((item.done * 100 / item.size).toInt())}" else stringResource(R.string.paused))
                 }
-                State.QUEUED -> Status(
-                    if (item.after > System.currentTimeMillis()) {
+                State.QUEUED -> {
+                    // المنتظر يُظهر ما نزل منه: انقطاع الشبكة لا يعني ضياعه.
+                    val part = if (item.size > 0 && item.done > 0) percentText((item.done * 100 / item.size).toInt()) else null
+                    if (part != null) SlotBar(listOf(Slot(0f, item.done.toFloat() / item.size, 1f)), dim = true)
+                    val text = if (item.after > System.currentTimeMillis()) {
                         stringResource(R.string.quota_until, android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(item.after)))
                     } else {
                         holdText(context, if (item.local) Hold.NONE else hold)
-                    },
-                )
+                    }
+                    Status(listOfNotNull(text, part).joinToString(" · "))
+                }
                 State.FAILED -> Status(troubleText(context, item), MaterialTheme.colorScheme.error)
                 State.DONE -> {
                     val n = item.files.size
@@ -227,7 +304,9 @@ private fun ItemRow(item: Item, live: Live?, hold: Hold, modifier: Modifier, on:
                 }
             }
         }
-        when (item.state) {
+        if (picking) {
+            androidx.compose.material3.Checkbox(picked, { onPick() })
+        } else when (item.state) {
             State.RUNNING, State.QUEUED -> FilledTonalIconButton({ on.pause(item.id) }) { Icon(painterResource(R.drawable.ic_pause), stringResource(R.string.pause)) }
             State.PAUSED -> FilledTonalIconButton({ on.resume(item.id) }) { Icon(painterResource(R.drawable.ic_play), stringResource(R.string.resume)) }
             State.FAILED -> FilledTonalIconButton({ on.resume(item.id) }) { Icon(painterResource(R.drawable.ic_retry), stringResource(R.string.retry)) }
@@ -303,7 +382,7 @@ private val PARTS = listOf(16 * MB, 50 * MB, 100 * MB, 500 * MB, 1950 * MB, 3900
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun ItemMenu(item: Item, on: HomeActions, onClose: () -> Unit) {
+private fun ItemMenu(item: Item, on: HomeActions, onPick: () -> Unit, onErase: () -> Unit, onClose: () -> Unit) {
     var splitting by remember { mutableStateOf(false) }
     var shrinking by remember { mutableStateOf(false) }
     var trimming by remember { mutableStateOf(false) }
@@ -321,7 +400,7 @@ private fun ItemMenu(item: Item, on: HomeActions, onClose: () -> Unit) {
     ModalBottomSheet(onClose, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp)) {
             Text(
-                item.label, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = leading(),
+                neat(item.label), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = leading(),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 8.dp), style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content),
             )
             if (splitting) {
@@ -332,8 +411,13 @@ private fun ItemMenu(item: Item, on: HomeActions, onClose: () -> Unit) {
                 return@Column
             }
             if (shrinking) {
+                val seconds by androidx.compose.runtime.produceState(item.duration.toDouble()) { if (value <= 0) value = com.khaled.dalw.data.shapeOf(java.io.File(item.files[0])).seconds }
                 FlowRow(Modifier.padding(horizontal = 24.dp).padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(720, 480, 360).forEach { res -> FilterChip(false, act { on.compress(item, res) }, { Text("${res}p") }) }
+                    listOf(720, 480, 360).forEach { res ->
+                        // الحجم المتوقع يقول أيها الأصغر بلا شرح.
+                        val guess = if (seconds > 0) ((com.khaled.dalw.core.targetBitrate(res, item.size, seconds) + 128_000L) * seconds / 8).toLong() else 0
+                        FilterChip(false, act { on.compress(item, res) }, { Text(if (guess in 1 until item.size) "${res}p · ${sizeText(context, guess)}" else "${res}p") })
+                    }
                 }
                 return@Column
             }
@@ -355,8 +439,13 @@ private fun ItemMenu(item: Item, on: HomeActions, onClose: () -> Unit) {
                 MenuRow(R.drawable.ic_file, stringResource(R.string.copy_error), onClick = act { scope.launch { clipboard.setClipEntry(ClipData.newPlainText("", "${Build.VERSION.SDK_INT}\n${item.url}\n${item.detail}").toClipEntry()) } })
                 MenuRow(R.drawable.ic_share, stringResource(R.string.report_error), onClick = act { on.report(item) })
             }
-            if (done) MenuRow(R.drawable.ic_close, stringResource(R.string.remove_from_list), onClick = act { on.remove(item, false) })
-            MenuRow(R.drawable.ic_delete, stringResource(if (done) R.string.delete_file else R.string.delete), MaterialTheme.colorScheme.error, act { on.remove(item, true) })
+            MenuRow(R.drawable.ic_check, stringResource(R.string.select), onClick = act(onPick))
+            if (done) MenuRow(R.drawable.ic_close, stringResource(R.string.remove_from_list), onClick = act { on.remove(listOf(item), false) })
+            MenuRow(R.drawable.ic_delete, stringResource(if (done) R.string.delete_phone else R.string.delete), MaterialTheme.colorScheme.error, act { if (done) onErase() else on.remove(listOf(item), true) })
         }
     }
 }
+
+/** تاريخ ووقت ولاحقة في آخر اسم عربي: تُقرأ كتلة واحدة فلا ينقلب ترتيبها. */
+private fun neat(label: String) = TAIL.replace(label) { "\u2066${it.value}\u2069" }
+private val TAIL = Regex("\\d{4}-\\d{2}-\\d{2}[ \\d-]*(\\(\\d+\\))?(\\.\\w{2,4})?$")

@@ -32,6 +32,7 @@ fun sizeText(c: Context, bytes: Long): String {
         v /= 1024
         i++
     }
+    if (i == 0 && bytes > 0 && v < 1) v = 1.0
     val n = if (v < 10 && i > 0) String.format(Locale.US, "%.1f", v) else String.format(Locale.US, "%.0f", v)
     return "$n ${c.getString(units[i])}"
 }
@@ -113,10 +114,14 @@ fun open(c: Context, item: Item) = launch(c, openIntent(c, item))
 
 fun open(c: Context, path: String) = launch(c, openIntent(c, path))
 
-fun share(c: Context, item: Item) {
-    val uris = ArrayList(item.files.mapNotNull { uriOf(c, it) })
+fun share(c: Context, item: Item) = shareFiles(c, item.files)
+
+fun sendFile(c: Context, path: String) = shareFiles(c, listOf(path))
+
+private fun shareFiles(c: Context, files: List<String>) {
+    val uris = ArrayList(files.mapNotNull { uriOf(c, it) })
     if (uris.isEmpty()) return launch(c, null)
-    val mimes = item.files.map(::mimeOf).distinct()
+    val mimes = files.map(::mimeOf).distinct()
     val type = mimes.singleOrNull() ?: mimes.map { it.substringBefore('/') }.distinct().singleOrNull()?.let { "$it/*" } ?: "*/*"
     val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0]) else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
     send.type = type

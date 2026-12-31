@@ -63,6 +63,9 @@ import androidx.compose.ui.platform.toClipEntry
 import com.khaled.dalw.dalw
 import com.khaled.dalw.data.Tongue
 import java.io.IOException
+import com.khaled.dalw.data.Statuses
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 enum class EngineStatus { IDLE, BUSY, FRESH, UPDATED, FAILED }
@@ -160,7 +163,7 @@ private fun Diagnose() {
                     } catch (e: IOException) {
                         e.message.orEmpty()
                     }
-                    clipboard.setClipEntry(ClipData.newPlainText("dalw", head + body).toClipEntry())
+                    clipboard.setClipEntry(ClipData.newPlainText("dalw", head + body + "\n" + withContext(Dispatchers.IO) { Statuses.report(context) }).toClipEntry())
                     busy = false
                     done = true
                 }
@@ -192,6 +195,15 @@ private fun SiteLinks() {
     val context = LocalContext.current
     val component = remember { ComponentName(context.packageName, "com.khaled.dalw.SiteLinks") }
     var on by remember { mutableStateOf(context.packageManager.getComponentEnabledSetting(component) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) }
+    // المفتاح يقول الحقيقة: من عاد دون أن يختار موقعًا لم يُفعّل شيئًا.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 31 && on) {
+            val manager = context.getSystemService(android.content.pm.verify.domain.DomainVerificationManager::class.java)
+            val hosts = runCatching { manager?.getDomainVerificationUserState(context.packageName)?.hostToStateMap }.getOrNull()
+            if (hosts != null) on = hosts.any { (host, state) -> host != "dalw.khaledidrees.com" && state == android.content.pm.verify.domain.DomainVerificationUserState.DOMAIN_STATE_SELECTED }
+        }
+        onPauseOrDispose { }
+    }
     Toggle(stringResource(R.string.site_links), on) { v ->
         on = v
         val state = if (v) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT

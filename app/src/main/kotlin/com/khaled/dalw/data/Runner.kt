@@ -41,6 +41,7 @@ import com.khaled.dalw.core.nameFrom
 import com.khaled.dalw.core.probe
 import com.khaled.dalw.core.profileOf
 import com.khaled.dalw.core.safeName
+import com.khaled.dalw.core.sameFiles
 import com.khaled.dalw.core.targetBitrate
 import com.khaled.dalw.core.troubleOf
 import java.io.File
@@ -87,16 +88,40 @@ class Runner(
 
     // ---------- روابط مباشرة ----------
 
-    private suspend fun direct(item: Item, plan: Plan.Direct, work: File, show: (Live) -> Unit): Result {
+    private suspend fun direct(item: Item, plan: Plan.Direct, work: File, show: (Live) -> Unit): Result = try {
+        directly(item, plan, work, show)
+    } catch (e: LinkExpired) {
+        // روابط المنصات مؤقتة: نفتح المنشور من جديد ونكمل ما بقي.
+        directly(item, plan.copy(urls = renewed(item, plan) ?: throw e), work, show)
+    }
+
+    /** الروابط الجديدة بالترتيب نفسه. null إن لم يكن للعنصر منشور نعود إليه، أو تغيّر ما فيه. */
+    private suspend fun renewed(item: Item, plan: Plan.Direct): List<String>? {
+        if (item.url in plan.urls) return null
+        analyzer.forget(item.url)
+        val fresh = try {
+            instagramCode(item.url)?.let { analyzer.instagramPost(it) }?.media?.map { it.url } ?: analyzer.analyze(item.url).album?.pics?.map { it.url }
+        } catch (_: IOException) {
+            null
+        }
+        return fresh?.let { sameFiles(plan.urls, it) }
+    }
+
+    private suspend fun directly(item: Item, plan: Plan.Direct, work: File, show: (Live) -> Unit): Result {
         val many = plan.urls.size > 1
         var missing = 0
         var last: IOException = Failed(Trouble.GONE)
         val files = plan.urls.mapIndexedNotNull { i, url ->
+            // ما نزل من قبل لا يُسأل عنه الخادم: رابطه قد يكون انتهى.
+            val done = File(work, "ok$i")
+            val label = File(work, "name$i")
+            if (done.exists() && label.exists()) return@mapIndexedNotNull done to label.readText()
             val remote = try {
                 probe(http, url, plan.headers)
             } catch (e: IOException) {
-                // صورة محذوفة لا تُفشل بقية الألبوم.
-                if (!many || (e !is LinkExpired && e !is HttpFailed)) throw e
+                // صورة محذوفة لا تُفشل بقية الألبوم. أما رفض الخادم المؤقت فليس حذفًا.
+                val gone = (e is LinkExpired && (e.code == 404 || e.code == 410)) || (e is HttpFailed && e.code == 404)
+                if (!many || !gone) throw e
                 last = e
                 missing++
                 return@mapIndexedNotNull null
@@ -116,12 +141,12 @@ class Runner(
                 }
                 else -> nameFrom(remote.url, remote.disposition, remote.type)
             }
-            val done = File(work, "ok$i")
             if (!done.exists()) {
                 val part = File(work, "part$i")
                 fetch(url, plan.headers, part, -1, remote.html) { live -> show(if (many) live.copy(counted = i, count = plan.urls.size) else live) }
                 part.renameTo(done)
             }
+            label.writeText(name)
             done to name
         }
         if (files.isEmpty()) throw last
@@ -327,6 +352,8 @@ class Runner(
         val sub = plan.sub?.let { lang -> info.subs.firstOrNull { it.lang == lang } }?.let { subtitle(it.url, work) }
         if (merged && sub == null) return parts[0]
         val ext = if (merged) extOf(parts[0].name).takeIf { it == "mp4" || it == "mkv" } ?: "mkv" else choice.ext
+        // الدمج يكتب نسخة ثانية كاملة: نتأكد من مكانها قبل أن يمتلئ الهاتف.
+        if (parts.sumOf { it.length() } + SegmentedDownload.RESERVE > work.usableSpace) throw NoSpace()
         val out = File(work, "out.$ext")
         val base = parts.flatMap { listOf("-i", it.path) }
         val maps = if (merged) listOf("-map", "0:v", "-map", "0:a?") else listOf("-map", "0:v:0", "-map", "1:a:0")
@@ -353,7 +380,11 @@ class Runner(
             val us = line.takeIf { it.startsWith("out_time_us=") }?.substringAfter('=')?.toLongOrNull()
             if (us != null && duration > 0) show(Live(Phase.PROCESSING, minOf(us / 1000, (duration * 1000).toLong()), (duration * 1000).toLong()))
         }
-        if (r.code != 0) error = r.err
+        if (r.code != 0) {
+            error = r.err
+            // ناتج ناقص لا يفيد، ويأكل مساحة الهاتف.
+            File(args.last()).delete()
+        }
         if (r.code != 0 && troubleOf(r.err) == Trouble.SPACE) throw NoSpace()
         return r.code == 0
     }
@@ -429,7 +460,7 @@ class Runner(
         val root = dir.canonicalPath + File.separator
         val published = files.map { (part, f) ->
             if (!f.canonicalPath.startsWith(root)) throw Failed(Trouble.UNSUPPORTED, "bad path")
-            storage.publish(f, safeName(part.name, 180))
+            storage.publish(f, part.name)
         }
         return Result(published, info.name)
     }
@@ -448,7 +479,7 @@ class Runner(
             part.delete()
             throw Failed(Trouble.UNKNOWN, "mega checksum")
         }
-        return Result(listOf(storage.publish(part, safeName(file.name, 180))), file.name, kind = kindOf(extOf(file.name)))
+        return Result(listOf(storage.publish(part, file.name)), file.name, kind = kindOf(extOf(file.name)))
     }
 
     @OptIn(InternalCoroutinesApi::class)

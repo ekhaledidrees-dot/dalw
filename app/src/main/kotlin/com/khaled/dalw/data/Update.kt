@@ -25,6 +25,7 @@ import java.io.IOException
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -96,7 +97,7 @@ class Updates(private val context: Context, http: OkHttpClient) {
     }
 
     /** ينزّل الملف ويطابق بصمته، ثم يفتح مثبّت النظام. يعيد false عند أي فشل. */
-    suspend fun install(release: Release): Boolean = withContext(Dispatchers.IO) {
+    suspend fun install(release: Release, show: (Int) -> Unit = {}): Boolean = withContext(Dispatchers.IO) {
         try {
             val file = File(context.cacheDir, "update").apply { mkdirs() }.resolve("dalw.apk")
             val digest = MessageDigest.getInstance("SHA-256")
@@ -105,11 +106,17 @@ class Updates(private val context: Context, http: OkHttpClient) {
                 response.body.byteStream().use { input ->
                     file.outputStream().use { out ->
                         val buffer = ByteArray(64 * 1024)
+                        val total = response.body.contentLength()
+                        var got = 0L
                         while (true) {
+                            // من ضغط «لاحقًا» لا يُفاجأ بنافذة التثبيت.
+                            ensureActive()
                             val n = input.read(buffer)
                             if (n < 0) break
                             digest.update(buffer, 0, n)
                             out.write(buffer, 0, n)
+                            got += n
+                            if (total > 0) show((got * 100 / total).toInt())
                         }
                     }
                 }
@@ -121,10 +128,13 @@ class Updates(private val context: Context, http: OkHttpClient) {
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
             val open = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            ensureActive()
             context.startActivity(open)
             true
         } catch (_: IOException) {
             false
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: RuntimeException) {
             false
         }
@@ -169,7 +179,7 @@ class UpdateJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         dalw.scope.launch {
             try {
-                dalw.updates.check(force = true)?.let(dalw.updates::announce)
+                if (dalw.tally.told) dalw.updates.check(force = true)?.let(dalw.updates::announce)
             } finally {
                 jobFinished(params, false)
             }
