@@ -4,8 +4,8 @@
 
 | الهاتف | الملف |
 |---|---|
-| الهواتف الحديثة | [تنزيل](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.6.2.apk) |
-| الهواتف القديمة (32 بت) | [تنزيل](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.6.2-old-phones.apk) |
+| معظم الهواتف (أندرويد 8 فأحدث) | [تنزيل](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.6.2.apk) |
+| الهواتف القديمة (أندرويد 5 فأحدث) | [تنزيل](https://github.com/ekhaledidrees-dot/dalw/raw/apk/dalw-1.6.2-old-phones.apk) |
 
 بصمة SHA-256:
 
